@@ -11,6 +11,7 @@ prehistoric-creature taming, survival systems and technological progression. Bui
 | Breaking a block (Survival) | Creative hotbar |
 | --- | --- |
 | ![Breaking](docs/screenshots/phase2_breaking.png) | ![Creative hotbar](docs/screenshots/phase2_creative_hotbar.png) |
+| ![Hand crafting](docs/screenshots/phase3_crafting.png) | ![Creative inventory](docs/screenshots/phase3_creative_inventory.png) |
 
 ## What you can do in this build
 

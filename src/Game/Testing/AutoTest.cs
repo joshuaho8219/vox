@@ -352,6 +352,7 @@ public partial class AutoTest : Node
             Check("cobblestone_collected", picked, $"cobblestone {inv.CountOf(cobbleItem)}");
 
             // 5. Placing on a top face consumes the item.
+            if (inv.CountOf(cobbleItem) == 0) inv.Add(cobbleItem, 1); // keep the scenario going after a pickup failure
             int cobbleSlot = Enumerable.Range(0, PlayerInventory.HotbarSize).First(i => inv[i].Item == cobbleItem);
             inv.Selected = cobbleSlot;
             Aim(new Vector3(sx + 0.5f, py + 1f, sz - 0.5f));

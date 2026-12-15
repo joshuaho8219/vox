@@ -12,6 +12,7 @@
   level next to water and falls straight down, but never spreads sideways above sea level, never
   recedes and cannot be targeted or removed. A proper flowing-water model is planned with Phase 7.
 - A falling block that lands in a non-replaceable cell is lost instead of dropping as an item.
+- At very low frame rates the item magnet homes items straight in and can pull them through a thin wall.
 - The held item can clip into walls when standing right against them (no separate view-model pass).
 - No caves, rivers or full biome roster yet (Phase 6). Deep underground chunks are stored as uniform
   stone, so ores currently appear only near the surface.

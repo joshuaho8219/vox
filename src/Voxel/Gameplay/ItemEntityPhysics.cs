@@ -31,14 +31,15 @@ public static class ItemEntityPhysics
         if (inWater)
         {
             v.Y += (2.5f - v.Y * 2f) * dt; // drift up to the surface
-            v.X *= 1f - Math.Min(1f, 3f * dt);
-            v.Z *= 1f - Math.Min(1f, 3f * dt);
+            float kw = MathF.Exp(-3f * dt);
+            v.X *= kw;
+            v.Z *= kw;
         }
         else
         {
             v.Y = Math.Max(v.Y - Gravity * dt, -MaxFallSpeed);
             float drag = e.OnGround ? 10f : 0.5f;
-            float k = 1f - Math.Min(1f, drag * dt);
+            float k = MathF.Exp(-drag * dt); // frame-rate independent
             v.X *= k;
             v.Z *= k;
         }

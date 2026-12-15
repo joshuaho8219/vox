@@ -161,8 +161,18 @@ public partial class ItemEntityManager : Node3D
                 e.Stack = left;
             }
             if (canCollect && dist < MagnetRadius && dist > 0.01f && _inventory.HasRoomFor(e.Stack))
-                s.Velocity += toPlayer / dist * (18f * dt);
-            ItemEntityPhysics.Step(s, _physics, _world, _blocks, dt);
+            {
+                // Magnet: home straight in (ignoring friction) so pickup works at any frame rate.
+                float step = Math.Min(dist, (4f + (MagnetRadius - dist) * 4f) * dt);
+                s.Position += toPlayer / dist * step;
+                s.Velocity = NVec3.Zero;
+                s.OnGround = false;
+                s.Age += dt;
+            }
+            else
+            {
+                ItemEntityPhysics.Step(s, _physics, _world, _blocks, dt);
+            }
             if (s.Position.Y < -32) // fell out of the world
             {
                 Remove(i);
