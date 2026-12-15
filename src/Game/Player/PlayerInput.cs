@@ -1,0 +1,75 @@
+using Godot;
+using PrimalFrontier.Game.Core;
+
+namespace PrimalFrontier.Game.Player;
+
+/// <summary>Per-frame movement intent. Decouples the controller from the keyboard so tests can drive it.</summary>
+public interface IPlayerInput
+{
+    /// <summary>x = strafe (right +), y = forward (+).</summary>
+    Vector2 Move { get; }
+    bool JumpHeld { get; }
+    bool JumpPressed { get; }
+    bool Sprint { get; }
+    bool Crouch { get; }
+    /// <summary>Mouse-look delta in degrees since the last frame (x = yaw, y = pitch).</summary>
+    Vector2 ConsumeLook();
+    void EndFrame();
+}
+
+public sealed class KeyboardMouseInput : IPlayerInput
+{
+    private Vector2 _look;
+    public bool Enabled { get; set; } = true;
+    public GameSettings Settings { get; set; }
+
+    public Vector2 Move => Enabled
+        ? new Vector2(
+            Input.GetActionStrength(InputSetup.MoveRight) - Input.GetActionStrength(InputSetup.MoveLeft),
+            Input.GetActionStrength(InputSetup.MoveForward) - Input.GetActionStrength(InputSetup.MoveBack))
+        : Vector2.Zero;
+
+    public bool JumpHeld => Enabled && Input.IsActionPressed(InputSetup.Jump);
+    public bool JumpPressed => Enabled && Input.IsActionJustPressed(InputSetup.Jump);
+    public bool Sprint => Enabled && Input.IsActionPressed(InputSetup.Sprint);
+    public bool Crouch => Enabled && Input.IsActionPressed(InputSetup.Crouch);
+
+    public void HandleMouseMotion(InputEventMouseMotion motion)
+    {
+        if (!Enabled || Input.MouseMode != Input.MouseModeEnum.Captured) return;
+        float sens = Settings?.MouseSensitivity ?? 0.12f;
+        float invert = Settings != null && Settings.InvertY ? -1f : 1f;
+        _look += new Vector2(-motion.Relative.X * sens, -motion.Relative.Y * sens * invert);
+    }
+
+    public Vector2 ConsumeLook()
+    {
+        var l = _look;
+        _look = Vector2.Zero;
+        return l;
+    }
+
+    public void EndFrame()
+    {
+    }
+}
+
+/// <summary>Input source controlled by code (automated tests, cutscenes).</summary>
+public sealed class ScriptedInput : IPlayerInput
+{
+    public Vector2 Move { get; set; }
+    public bool JumpHeld { get; set; }
+    public bool JumpPressed { get; set; }
+    public bool Sprint { get; set; }
+    public bool Crouch { get; set; }
+    public Vector2 Look { get; set; }
+
+    public Vector2 ConsumeLook()
+    {
+        var l = Look;
+        Look = Vector2.Zero;
+        return l;
+    }
+
+    public void EndFrame() => JumpPressed = false;
+}

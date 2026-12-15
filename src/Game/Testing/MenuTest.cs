@@ -1,0 +1,129 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Godot;
+using PrimalFrontier.Game.Core;
+using PrimalFrontier.Game.World;
+
+namespace PrimalFrontier.Game.Testing;
+
+/// <summary>
+/// Automated UI walkthrough (run with "-- --menutest"). Presses the real buttons by label:
+/// title -> Play -> Create New World -> Create World -> (in game) pause -> Settings -> Done ->
+/// Save &amp; Quit to Title -> verifies the world is listed -> deletes it -> quits.
+/// Screenshots of every screen are written to --out.
+/// </summary>
+public partial class MenuTest : Node
+{
+    private readonly GameRoot _root;
+    private readonly string _outDir;
+    private readonly List<string> _failures = new();
+    private int _shot;
+
+    public MenuTest(GameRoot root, Dictionary<string, string> args)
+    {
+        _root = root;
+        Name = "MenuTest";
+        _outDir = args.TryGetValue("out", out var o) && o.Length > 0 ? o : ProjectSettings.GlobalizePath("user://menutest");
+        System.IO.Directory.CreateDirectory(_outDir);
+    }
+
+    public override void _Ready() => Run();
+
+    private async void Run()
+    {
+        try
+        {
+            await Frames(10);
+            await Shot("title");
+            Press("Settings");
+            await Frames(5);
+            await Shot("settings_graphics");
+            Press("Done");
+            await Frames(3);
+            Press("Play");
+            await Frames(5);
+            await Shot("world_select");
+            Press("Create New World");
+            await Frames(3);
+            var name = Find<LineEdit>(_root, l => l.Text == "New World");
+            if (name == null) throw new Exception("World name field not found");
+            name.Text = "Menu Test World";
+            var seed = Find<LineEdit>(_root, l => l.PlaceholderText.StartsWith("Leave blank"));
+            seed.Text = "menu-test-seed";
+            await Shot("create_world");
+            Press("Create World");
+
+            var deadline = Time.GetTicksMsec() + 120_000;
+            while (_root.Session == null || _root.Session.State != WorldSession.SessionState.Playing)
+            {
+                if (Time.GetTicksMsec() > deadline) throw new Exception("World never became playable");
+                await Frames(1);
+            }
+            _root.Session.IsAutomated = true;
+            await Frames(30);
+            await Shot("in_game");
+            _root.Session.SetPaused(true);
+            await Frames(5);
+            await Shot("pause_menu");
+            Press("Settings");
+            await Frames(5);
+            await Shot("pause_settings");
+            Press("Done");
+            await Frames(3);
+            Press("Save & Quit to Title");
+            await Frames(10);
+            Press("Play");
+            await Frames(5);
+            var list = Find<ItemList>(_root, _ => true);
+            bool listed = false;
+            for (int i = 0; list != null && i < list.ItemCount; i++)
+                if (list.GetItemText(i).StartsWith("Menu Test World")) { listed = true; list.Select(i); }
+            if (!listed) _failures.Add("Saved world was not listed after Save & Quit");
+            await Shot("world_list_after_save");
+            var saved = WorldStorage.ListWorlds().Find(w => w.Name == "Menu Test World");
+            if (saved == null || !saved.HasPlayerPosition) _failures.Add("World metadata/player position not saved");
+            else GD.Print($"[MenuTest] Saved player position {saved.PlayerX:0.0},{saved.PlayerY:0.0},{saved.PlayerZ:0.0}");
+            if (saved != null) WorldStorage.Delete(saved);
+        }
+        catch (Exception e)
+        {
+            _failures.Add(e.Message);
+        }
+        string verdict = _failures.Count == 0 ? "PASSED" : "FAILED: " + string.Join("; ", _failures);
+        System.IO.File.WriteAllText(System.IO.Path.Combine(_outDir, "result.txt"), verdict + "\n");
+        GD.Print("[MenuTest] " + verdict);
+        _root.Quit(_failures.Count == 0 ? 0 : 1);
+    }
+
+    private async Task Frames(int n)
+    {
+        for (int i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+    }
+
+    private async Task Shot(string label)
+    {
+        await ToSignal(RenderingServer.Singleton, RenderingServerInstance.SignalName.FramePostDraw);
+        string path = System.IO.Path.Combine(_outDir, $"{_shot++:00}_{label}.png");
+        using (var img = GetViewport().GetTexture().GetImage()) img.SavePng(path);
+        GD.Print($"[MenuTest] Screenshot {path}");
+    }
+
+    private void Press(string text)
+    {
+        var b = Find<Button>(_root, x => x.Text == text && x.IsVisibleInTree() && !x.Disabled);
+        if (b == null) throw new Exception($"Button '{text}' not found");
+        b.EmitSignal(BaseButton.SignalName.Pressed);
+    }
+
+    private static T Find<T>(Node n, Func<T, bool> pred) where T : Node
+    {
+        if (n is T t && !t.IsQueuedForDeletion() && pred(t)) return t;
+        foreach (var c in n.GetChildren())
+        {
+            var r = Find(c, pred);
+            if (r != null) return r;
+        }
+        return null;
+    }
+}

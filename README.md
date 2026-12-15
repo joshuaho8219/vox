@@ -1,0 +1,119 @@
+# Primal Frontier
+
+An original open-world voxel survival sandbox: block-by-block building freedom combined with
+prehistoric-creature taming, survival systems and technological progression. Built with
+**Godot 4.3 (.NET) and C#**.
+
+> Current state: **Phase 1 — voxel engine, terrain, player movement** (see [ROADMAP.md](ROADMAP.md)).
+
+## What you can do in this build
+
+- Create seeded worlds from the title screen (numbers or any text as the seed) and reopen them later.
+- Explore an effectively infinite, deterministic procedural landscape: hills, valleys, mountains,
+  snowy peaks, beaches, oceans and lakes; oak, birch and pine forests, grasslands and deserts.
+- Walk, sprint, crouch (with edge protection), jump (coyote time + jump buffering) and swim.
+- Toggle first-person / third-person (back and front) views.
+- Watch a full day/night cycle (40 real minutes per day) with sunsets, stars, moon phases and clouds.
+- Tune graphics (Low→Ultra presets, render distance 2–32 chunks, shadows, SSAO, bloom, volumetric
+  fog, AA, resolution scale, dynamic resolution, FPS cap) and camera settings live.
+- Press **F3** for the debug overlay (FPS, frame times, coordinates, chunk/streaming stats, memory).
+
+## Requirements
+
+| Tool | Version |
+| --- | --- |
+| Godot Engine **.NET edition** | 4.3-stable (`Godot_v4.3-stable_mono_*`) |
+| .NET SDK | 8.0 or newer |
+| GPU | Vulkan-capable for Forward+ (Mobile / Compatibility renderers also work) |
+
+Primary platform is Windows; Linux and macOS work the same way.
+
+## Launching the game
+
+1. Install the .NET 8 SDK and download **Godot 4.3 .NET** from
+   <https://godotengine.org/download/archive/4.3-stable/>.
+2. Open Godot, choose **Import**, and select `project.godot` in this folder.
+3. Press **Build** (hammer icon, top right) once, then **Run Project** (F5).
+
+From a terminal instead:
+
+```bash
+dotnet build PrimalFrontier.csproj
+```
+
+```bash
+godot --path .
+```
+
+(`godot` = the path to your Godot .NET executable, e.g. `Godot_v4.3-stable_mono_win64.exe`.)
+
+Alternative renderers for weaker hardware:
+
+```bash
+godot --path . --rendering-method mobile
+```
+
+```bash
+godot --path . --rendering-method gl_compatibility
+```
+
+## Exporting a Windows build
+
+Install the 4.3 .NET export templates (Editor → Manage Export Templates), add a *Windows Desktop*
+preset in Project → Export, and export. `data/*.json` and `shaders/*` are resources and are included
+automatically.
+
+## Tests
+
+```bash
+dotnet test tests/PrimalFrontier.Tests
+```
+
+runs the engine-independent unit tests (determinism, meshing, physics, registries, textures).
+
+```bash
+tools/run_tests.sh /path/to/godot
+```
+
+runs the unit tests plus two in-engine acceptance tests and writes screenshots and a `report.json`
+to `autotest_output/`:
+
+- `-- --autotest [--seed=TEXT] [--duration=S] [--render-distance=N] [--preset=low|medium|high|ultra] [--out=DIR]`
+  creates a seeded world, sprints the player across the terrain with scripted input, checks the
+  player never falls through terrain, re-generates the spawn column to verify determinism, records
+  frame times and streaming statistics, and exits 0/1.
+- `-- --menutest [--out=DIR]` presses the real menu buttons: title → settings → world list → create
+  world → in-game → pause → settings → save & quit → verifies the world was saved → deletes it.
+
+CPU benchmark of generation and meshing:
+
+```bash
+dotnet run -c Release --project tools/Benchmark
+```
+
+## Project layout
+
+```
+data/            Data-driven content: blocks.json, textures.json
+shaders/         Terrain, foliage, water, sky and menu shaders
+scenes/Main.tscn Entry scene (GameRoot)
+src/Voxel/       Engine-independent core (no Godot types): noise, generation, chunk storage,
+                 greedy meshing, voxel physics/raycasts, procedural textures
+src/Game/        Godot layer: streaming, rendering, player, environment, UI, test harnesses
+tests/           xUnit tests for src/Voxel
+tools/           Benchmark and test runner
+```
+
+See [ARCHITECTURE.md](ARCHITECTURE.md), [GAME_DESIGN.md](GAME_DESIGN.md), [CONTROLS.md](CONTROLS.md),
+[CHANGELOG.md](CHANGELOG.md), [KNOWN_ISSUES.md](KNOWN_ISSUES.md) and [AGENTS.md](AGENTS.md).
+
+## Modding hooks (early)
+
+- Blocks are defined in `data/blocks.json`; textures in `data/textures.json` (procedural recipes).
+- Any block texture can be replaced by dropping a 32×32 PNG named after the texture into
+  `user://mods/textures/` (e.g. `%APPDATA%/Godot/app_userdata/Primal Frontier/mods/textures/stone.png`).
+
+## Assets and licensing
+
+All textures are generated procedurally by the game's own code from the palettes in
+`data/textures.json`; models are built in code. No third-party art, audio or code is included.

@@ -1,0 +1,20 @@
+# Godot
+.godot/
+.import/
+export.cfg
+export_presets.cfg
+*.translation
+# .NET
+.mono/
+bin/
+obj/
+*.user
+*.suo
+TestResults/
+# Builds / runtime output
+builds/
+screenshots/
+autotest_output/
+# OS
+.DS_Store
+Thumbs.db

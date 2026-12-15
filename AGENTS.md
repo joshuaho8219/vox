@@ -1,0 +1,35 @@
+# Notes for AI coding agents and contributors
+
+## Ground rules
+- Build a real, playable game. Never claim a feature works without running it.
+- Keep `src/Voxel` free of Godot references. Anything testable without the engine goes there.
+- Content is data: add blocks in `data/blocks.json`, textures in `data/textures.json`. Do not hardcode
+  per-block behaviour in core systems; add a property to `BlockDefinition` instead.
+- World generation must stay deterministic: use `Hashing`/`DeterministicRandom` seeded from the world
+  seed and positions. Never use `System.Random`, `string.GetHashCode` or thread-dependent state.
+- `VoxelWorldData` is mutated only on the main thread. Worker jobs receive column references.
+- Never instantiate a node per block. Terrain = one pooled `MeshInstance3D` per chunk.
+- Do not silently remove features; update CHANGELOG.md, ROADMAP.md and KNOWN_ISSUES.md per phase.
+
+## Verify before committing
+```bash
+dotnet test tests/PrimalFrontier.Tests
+```
+```bash
+dotnet build PrimalFrontier.csproj
+```
+```bash
+tools/run_tests.sh /path/to/godot-mono
+```
+The last command runs the in-engine `--autotest` and `--menutest` harnesses (they work headless
+under `xvfb-run` with Mesa lavapipe). Inspect the screenshots they write — visual regressions do not
+fail the exit code.
+
+## Gotchas found so far
+- Controls under a `CanvasLayer` need `SetAnchorsAndOffsetsPreset(FullRect)`, not `SetAnchorsPreset`.
+- Static references to Godot `RefCounted` objects (e.g. a cached `Theme`) crash the C# teardown;
+  release them in `GameRoot._ExitTree`.
+- Simplex noise is zero at lattice points: keep the per-octave offsets in `FractalNoise`.
+- Vertex-displacing greedy-meshed surfaces opens cracks at T-junctions; use normal mapping instead.
+- FSR scaling is Forward+-only; use `GameSettings.UpscaleMode`.
+- Godot front faces are clockwise; `ChunkMesher.CrossSign` encodes the winding per axis.

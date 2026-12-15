@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://b6pfmain0001"]
+
+[ext_resource type="Script" path="res://src/Game/Core/GameRoot.cs" id="1_root"]
+
+[node name="GameRoot" type="Node"]
+script = ExtResource("1_root")

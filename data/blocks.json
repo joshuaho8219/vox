@@ -1,0 +1,124 @@
+{
+  "_comment": "Block registry. Numeric ids are assigned in file order at load time (air is always 0). Saves store a name palette, so reordering is safe. Texture names refer to entries in textures.json.",
+  "blocks": [
+    {
+      "name": "air", "displayName": "Air", "render": "none", "solid": false, "opaque": false,
+      "collision": "none", "material": "air"
+    },
+    {
+      "name": "bedrock", "displayName": "Bedrock", "render": "cube", "textures": { "all": "bedrock" },
+      "hardness": -1, "material": "stone", "collision": "full"
+    },
+    {
+      "name": "stone", "displayName": "Stone", "render": "cube", "textures": { "all": "stone" },
+      "hardness": 1.5, "durability": 6, "harvestTool": "pickaxe", "harvestTier": 1, "material": "stone",
+      "temperatureConductivity": 0.6, "drops": [ { "item": "cobblestone", "count": 1 } ]
+    },
+    {
+      "name": "dirt", "displayName": "Dirt", "render": "cube", "textures": { "all": "dirt" },
+      "hardness": 0.5, "harvestTool": "shovel", "material": "soil", "temperatureConductivity": 0.3,
+      "drops": [ { "item": "dirt", "count": 1 } ]
+    },
+    {
+      "name": "grass", "displayName": "Grass Block", "render": "cube",
+      "textures": { "top": "grass_top", "bottom": "dirt", "side": "grass_side" },
+      "hardness": 0.6, "harvestTool": "shovel", "material": "soil", "flammability": 0,
+      "drops": [ { "item": "dirt", "count": 1 } ]
+    },
+    {
+      "name": "sand", "displayName": "Sand", "render": "cube", "textures": { "all": "sand" },
+      "hardness": 0.5, "harvestTool": "shovel", "material": "sand", "gravity": true,
+      "drops": [ { "item": "sand", "count": 1 } ]
+    },
+    {
+      "name": "sandstone", "displayName": "Sandstone", "render": "cube",
+      "textures": { "top": "sandstone_top", "bottom": "sandstone_top", "side": "sandstone_side" },
+      "hardness": 0.8, "harvestTool": "pickaxe", "material": "stone"
+    },
+    {
+      "name": "gravel", "displayName": "Gravel", "render": "cube", "textures": { "all": "gravel" },
+      "hardness": 0.6, "harvestTool": "shovel", "material": "gravel", "gravity": true,
+      "drops": [ { "item": "gravel", "count": 1, "chance": 0.9 }, { "item": "flint", "count": 1, "chance": 0.1 } ]
+    },
+    {
+      "name": "clay", "displayName": "Clay", "render": "cube", "textures": { "all": "clay" },
+      "hardness": 0.6, "harvestTool": "shovel", "material": "soil"
+    },
+    {
+      "name": "snow", "displayName": "Snow Block", "render": "cube", "textures": { "all": "snow" },
+      "hardness": 0.2, "harvestTool": "shovel", "material": "snow", "temperatureConductivity": 0.1
+    },
+    {
+      "name": "oak_log", "displayName": "Oak Log", "render": "cube",
+      "textures": { "top": "oak_log_top", "bottom": "oak_log_top", "side": "oak_log_side" },
+      "hardness": 2.0, "harvestTool": "axe", "material": "wood", "flammability": 5, "placement": "axis",
+      "drops": [ { "item": "oak_log", "count": 1 } ]
+    },
+    {
+      "name": "oak_leaves", "displayName": "Oak Leaves", "render": "leaves", "opaque": false,
+      "textures": { "all": "oak_leaves" }, "hardness": 0.2, "material": "foliage", "flammability": 30,
+      "drops": [ { "item": "stick", "count": 1, "chance": 0.08 } ]
+    },
+    {
+      "name": "birch_log", "displayName": "Pale Birch Log", "render": "cube",
+      "textures": { "top": "birch_log_top", "bottom": "birch_log_top", "side": "birch_log_side" },
+      "hardness": 2.0, "harvestTool": "axe", "material": "wood", "flammability": 5, "placement": "axis"
+    },
+    {
+      "name": "birch_leaves", "displayName": "Pale Birch Leaves", "render": "leaves", "opaque": false,
+      "textures": { "all": "birch_leaves" }, "hardness": 0.2, "material": "foliage", "flammability": 30
+    },
+    {
+      "name": "pine_log", "displayName": "Pine Log", "render": "cube",
+      "textures": { "top": "pine_log_top", "bottom": "pine_log_top", "side": "pine_log_side" },
+      "hardness": 2.0, "harvestTool": "axe", "material": "wood", "flammability": 5, "placement": "axis"
+    },
+    {
+      "name": "pine_leaves", "displayName": "Pine Needles", "render": "leaves", "opaque": false,
+      "textures": { "all": "pine_leaves" }, "hardness": 0.2, "material": "foliage", "flammability": 30
+    },
+    {
+      "name": "oak_planks", "displayName": "Oak Planks", "render": "cube", "textures": { "all": "oak_planks" },
+      "hardness": 2.0, "harvestTool": "axe", "material": "wood", "flammability": 5
+    },
+    {
+      "name": "cobblestone", "displayName": "Cobblestone", "render": "cube", "textures": { "all": "cobblestone" },
+      "hardness": 2.0, "harvestTool": "pickaxe", "harvestTier": 1, "material": "stone"
+    },
+    {
+      "name": "water", "displayName": "Water", "render": "liquid", "solid": false, "opaque": false,
+      "collision": "none", "textures": { "all": "water" }, "material": "water", "temperatureConductivity": 0.9
+    },
+    {
+      "name": "tall_grass", "displayName": "Tall Grass", "render": "cross", "solid": false, "opaque": false,
+      "collision": "none", "textures": { "all": "tall_grass" }, "hardness": 0, "material": "foliage",
+      "flammability": 60, "replaceable": true, "drops": [ { "item": "plant_fiber", "count": 1, "chance": 0.5 } ]
+    },
+    {
+      "name": "fern", "displayName": "Fern", "render": "cross", "solid": false, "opaque": false,
+      "collision": "none", "textures": { "all": "fern" }, "hardness": 0, "material": "foliage",
+      "flammability": 60, "replaceable": true
+    },
+    {
+      "name": "wildflower_amber", "displayName": "Amberbell", "render": "cross", "solid": false, "opaque": false,
+      "collision": "none", "textures": { "all": "flower_amber" }, "hardness": 0, "material": "foliage"
+    },
+    {
+      "name": "wildflower_violet", "displayName": "Duskpetal", "render": "cross", "solid": false, "opaque": false,
+      "collision": "none", "textures": { "all": "flower_violet" }, "hardness": 0, "material": "foliage"
+    },
+    {
+      "name": "dry_shrub", "displayName": "Dry Shrub", "render": "cross", "solid": false, "opaque": false,
+      "collision": "none", "textures": { "all": "dry_shrub" }, "hardness": 0, "material": "foliage",
+      "flammability": 80, "replaceable": true
+    },
+    {
+      "name": "coal_ore", "displayName": "Coal Seam", "render": "cube", "textures": { "all": "coal_ore" },
+      "hardness": 3.0, "harvestTool": "pickaxe", "harvestTier": 1, "material": "stone"
+    },
+    {
+      "name": "copper_ore", "displayName": "Copper Ore", "render": "cube", "textures": { "all": "copper_ore" },
+      "hardness": 3.0, "harvestTool": "pickaxe", "harvestTier": 2, "material": "stone"
+    }
+  ]
+}
