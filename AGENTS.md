@@ -3,7 +3,8 @@
 ## Ground rules
 - Build a real, playable game. Never claim a feature works without running it.
 - Keep `src/Voxel` free of Godot references. Anything testable without the engine goes there.
-- Content is data: add blocks in `data/blocks.json`, textures in `data/textures.json`. Do not hardcode
+- Content is data: add blocks in `data/blocks.json`, textures in `data/textures.json`, items in
+  `data/items.json`, recipes in `data/recipes.json`. Do not hardcode
   per-block behaviour in core systems; add a property to `BlockDefinition` instead.
 - World generation must stay deterministic: use `Hashing`/`DeterministicRandom` seeded from the world
   seed and positions. Never use `System.Random`, `string.GetHashCode` or thread-dependent state.
@@ -41,3 +42,5 @@ fail the exit code.
 - `ScriptedInput` one-frame flags are cleared in `PlayerController` `EndFrame`; anything reading them
   must process earlier (`BlockInteraction` uses `ProcessPriority = -10`).
 - Test worlds live in folders starting with `_` and are hidden from the world list.
+- Every block automatically has an item of the same name; never add a block's item to items.json.
+- Slot clicks go through `SlotOps.Click`; inventory UI code should not re-implement stack logic.

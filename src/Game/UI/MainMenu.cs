@@ -29,7 +29,7 @@ public partial class MainMenu : Control
         bg.MouseFilter = MouseFilterEnum.Ignore;
         AddChild(bg);
 
-        var version = UiTheme.Caption($"Primal Frontier v{ProjectSettings.GetSetting("application/config/version")} · Phase 2 build", 13);
+        var version = UiTheme.Caption($"Primal Frontier v{ProjectSettings.GetSetting("application/config/version")} · Phase 3 build", 13);
         version.AnchorTop = 1;
         version.AnchorBottom = 1;
         version.OffsetLeft = 16;

@@ -1,5 +1,6 @@
 using Godot;
 using PrimalFrontier.Voxel.Blocks;
+using PrimalFrontier.Voxel.Items;
 using PrimalFrontier.Voxel.Textures;
 
 namespace PrimalFrontier.Game.Core;
@@ -9,6 +10,8 @@ public static class GameContent
 {
     public static BlockRegistry Blocks { get; private set; }
     public static TextureGenerator Textures { get; private set; }
+    public static ItemRegistry Items { get; private set; }
+    public static RecipeRegistry Recipes { get; private set; }
 
     public static bool IsLoaded => Blocks != null;
 
@@ -17,7 +20,9 @@ public static class GameContent
         if (IsLoaded) return;
         Blocks = BlockRegistry.FromJson(ReadText("res://data/blocks.json"));
         Textures = new TextureGenerator(ReadText("res://data/textures.json"));
-        GD.Print($"[Content] {Blocks.Count} blocks, {Blocks.TextureNames.Count} block textures");
+        Items = new ItemRegistry(Blocks, ReadText("res://data/items.json"));
+        Recipes = new RecipeRegistry(Items, ReadText("res://data/recipes.json"));
+        GD.Print($"[Content] {Blocks.Count} blocks, {Blocks.TextureNames.Count} block textures, {Items.Count - 1} items, {Recipes.Recipes.Count} recipes");
     }
 
     public static string ReadText(string path)

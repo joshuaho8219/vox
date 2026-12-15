@@ -1,13 +1,18 @@
 # Known Issues and Limitations
 
 ## Scope limits (planned work, not bugs)
-- No item system yet (Phase 3): drops that are not blocks (flint, sticks, plant fiber) are skipped,
-  drops go straight to the hotbar (lost when it is full) and there is no inventory screen or tools —
-  everything is broken by hand.
+- Only 2×2 hand crafting exists; workbench, furnace, smelting and the copper tool recipes are Phase 4.
+  Copper ore therefore cannot be collected in Survival yet (it needs a tier 2 pickaxe).
+- Flint only comes from gravel (10%) and plant fiber from tall grass (50%); gravel is mostly found on
+  ocean floors, steep slopes and lake shores, so the first pickaxe can take some searching.
+- No recipe book yet: the inventory screen shows a short hint; recipes are listed in CONTROLS.md.
+- Dropped items in unloaded areas are frozen and saved in world.json (not in region files); at most
+  400 exist at once (the oldest despawn first).
 - Water is a simple bounded infill rule, not a fluid simulation: it fills dug cells at or below sea
   level next to water and falls straight down, but never spreads sideways above sea level, never
   recedes and cannot be targeted or removed. A proper flowing-water model is planned with Phase 7.
-- A falling block that lands in a non-replaceable cell is lost (no item entities yet).
+- A falling block that lands in a non-replaceable cell is lost instead of dropping as an item.
+- The held item can clip into walls when standing right against them (no separate view-model pass).
 - No caves, rivers or full biome roster yet (Phase 6). Deep underground chunks are stored as uniform
   stone, so ores currently appear only near the surface.
 - No block light / sky light propagation yet (Phase 7); underground areas are lit like the surface

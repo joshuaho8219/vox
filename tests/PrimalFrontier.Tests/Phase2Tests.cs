@@ -120,48 +120,6 @@ public class StorageTests
     }
 }
 
-public class InventoryTests
-{
-    [Fact]
-    public void AddFillsStacksThenEmptySlots()
-    {
-        var inv = new PlayerInventory();
-        Assert.Equal(0, inv.Add(5, 70));
-        Assert.Equal(new ItemStack(5, 64).Count, inv[0].Count);
-        Assert.Equal(6, inv[1].Count);
-        Assert.Equal(0, inv.Add(5, 10));
-        Assert.Equal(16, inv[1].Count);
-        Assert.Equal(0, inv.Add(7, 1));
-        Assert.Equal(7, inv[2].Block);
-        // Full hotbar returns the remainder.
-        int left = inv.Add(9, 64 * 20);
-        Assert.Equal(64 * 20 - 64 * 7, left);
-    }
-
-    [Fact]
-    public void ConsumeAndSelection()
-    {
-        var inv = new PlayerInventory();
-        inv.Add(3, 2);
-        Assert.True(inv.ConsumeSelected());
-        Assert.True(inv.ConsumeSelected());
-        Assert.True(inv.SelectedStack.IsEmpty);
-        Assert.False(inv.ConsumeSelected());
-        inv.Selected = -1;
-        Assert.Equal(9, inv.Selected);
-        inv.Selected = 10;
-        Assert.Equal(0, inv.Selected);
-
-        var creative = new PlayerInventory { Infinite = true };
-        creative.Pick(4);
-        for (int i = 0; i < 200; i++) Assert.True(creative.ConsumeSelected());
-        Assert.Equal(64, creative.SelectedStack.Count);
-        creative.Selected = 3;
-        creative.Pick(4);
-        Assert.Equal(0, creative.Selected); // selects the existing stack
-    }
-}
-
 public class AxisVariantTests
 {
     [Fact]

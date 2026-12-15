@@ -4,6 +4,8 @@ using System.Threading.Tasks;
 using Godot;
 using PrimalFrontier.Game.Core;
 using PrimalFrontier.Game.World;
+using PrimalFrontier.Game.UI;
+using PrimalFrontier.Voxel.Items;
 
 namespace PrimalFrontier.Game.Testing;
 
@@ -80,6 +82,24 @@ public partial class MenuTest : Node
             var marker = new Vector3I(Mathf.FloorToInt(feet.X) + 2, Mathf.FloorToInt(feet.Y) + 3, Mathf.FloorToInt(feet.Z));
             ushort planks = GameContent.Blocks.IdOf("oak_planks");
             session.Editor.SetBlock(marker.X, marker.Y, marker.Z, planks);
+
+            // Inventory screen through the real key binding; take a tool from the creative catalogue.
+            Input.ParseInputEvent(new InputEventAction { Action = InputSetup.Inventory, Pressed = true });
+            await Frames(2);
+            Input.ParseInputEvent(new InputEventAction { Action = InputSetup.Inventory, Pressed = false });
+            if (!session.InventoryOpen) throw new Exception("E did not open the inventory");
+            ushort pickaxe = GameContent.Items.IdOf("copper_pickaxe");
+            session.InventoryScreen.Click(InventoryScreen.Area.Catalogue, pickaxe - 1, false, true); // shift-click: straight into the inventory
+            await Frames(3);
+            await Shot("creative_inventory");
+            Input.ParseInputEvent(new InputEventAction { Action = InputSetup.Inventory, Pressed = true });
+            await Frames(2);
+            Input.ParseInputEvent(new InputEventAction { Action = InputSetup.Inventory, Pressed = false });
+            if (session.InventoryOpen) throw new Exception("E did not close the inventory");
+            if (session.Inventory.CountOf(pickaxe) != 1) _failures.Add("Catalogue shift-click did not add the pickaxe");
+            // A dropped item a few blocks away (out of pickup range) must survive save & reload.
+            session.ItemEntities.Spawn(new ItemStack(GameContent.Items.IdOf("flint"), 3),
+                new System.Numerics.Vector3(feet.X + 6, feet.Y + 4, feet.Z), System.Numerics.Vector3.Zero, 60);
             await Frames(10);
             await Shot("in_game");
             _root.Session.SetPaused(true);
@@ -116,6 +136,11 @@ public partial class MenuTest : Node
             if (found != planks) _failures.Add($"Placed block was not persisted (found {GameContent.Blocks[found].Name} at {marker})");
             if (!session.Creative) _failures.Add("Game mode not persisted");
             if (session.Inventory.Selected != 3) _failures.Add($"Hotbar selection not persisted ({session.Inventory.Selected + 1})");
+            if (session.Inventory.CountOf(GameContent.Items.IdOf("copper_pickaxe")) != 1) _failures.Add("Inventory (copper pickaxe) not persisted");
+            bool flintFound = false;
+            foreach (var en in session.ItemEntities.Entities)
+                if (en.Stack.Item == GameContent.Items.IdOf("flint") && en.Stack.Count == 3) flintFound = true;
+            if (!flintFound) _failures.Add($"Dropped item not persisted ({session.ItemEntities.Count} entities)");
             GD.Print($"[MenuTest] Reopened world: block at {marker} = {GameContent.Blocks[found].Name}, mode {session.Info.GameMode}, slot {session.Inventory.Selected + 1}");
             await Shot("reopened_world");
             session.SetPaused(true);

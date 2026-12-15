@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text;
 using System.Text.Json;
 using Godot;
+using PrimalFrontier.Voxel.Items;
 
 namespace PrimalFrontier.Game.Core;
 
@@ -11,9 +12,9 @@ public sealed class WorldInfo
 {
     public const string Survival = "Survival";
     public const string Creative = "Creative";
-    public const int CurrentFormat = 2;
+    public const int CurrentFormat = 3;
 
-    /// <summary>1 = Phase 1 (metadata only); 2 = adds hotbar and region files of modified terrain.</summary>
+    /// <summary>1 = Phase 1 (metadata only); 2 = hotbar + region files; 3 = 40-slot inventory and dropped items.</summary>
     public int FormatVersion { get; set; } = CurrentFormat;
     public string Name { get; set; } = "New World";
     public string SeedText { get; set; } = "";
@@ -33,8 +34,14 @@ public sealed class WorldInfo
     public float PlayerPitch { get; set; }
     public bool PlayerFlying { get; set; }
 
-    /// <summary>Hotbar contents by block name (names keep saves valid when block ids change).</summary>
-    public List<SavedStack> Hotbar { get; set; } = new();
+    /// <summary>Inventory contents by item name (names keep saves valid when ids change).</summary>
+    public List<SavedStack> Inventory { get; set; } = new();
+
+    /// <summary>Format 2 hotbar (read for migration, never written).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public List<SavedStack> Hotbar { get; set; }
+
+    public List<SavedItemEntity> DroppedItems { get; set; } = new();
     public int SelectedSlot { get; set; }
 
     [System.Text.Json.Serialization.JsonIgnore]
@@ -45,11 +52,15 @@ public sealed class WorldInfo
     public string Folder { get; set; } = "";
 }
 
-public sealed class SavedStack
+public sealed class SavedItemEntity
 {
-    public int Slot { get; set; }
     public string Item { get; set; } = "";
     public int Count { get; set; }
+    public int Damage { get; set; }
+    public float X { get; set; }
+    public float Y { get; set; }
+    public float Z { get; set; }
+    public double Age { get; set; }
 }
 
 /// <summary>

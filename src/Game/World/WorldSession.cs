@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text;
 using Godot;
 using PrimalFrontier.Game.Core;
@@ -8,6 +9,7 @@ using PrimalFrontier.Game.Rendering;
 using PrimalFrontier.Game.UI;
 using PrimalFrontier.Voxel.Blocks;
 using PrimalFrontier.Voxel.Gameplay;
+using PrimalFrontier.Voxel.Items;
 using PrimalFrontier.Voxel.Storage;
 using PrimalFrontier.Voxel.Generation;
 using PrimalFrontier.Voxel.Physics;
@@ -47,6 +49,11 @@ public partial class WorldSession : Node3D
     public PlayerInventory Inventory { get; private set; }
     public BlockArt Art { get; private set; }
     public HotbarUi Hotbar { get; private set; }
+    public ItemEntityManager ItemEntities { get; private set; }
+    public InventoryScreen InventoryScreen { get; private set; }
+    public HeldItem HeldItem { get; private set; }
+    public bool InventoryOpen => InventoryScreen != null;
+    private ItemRegistry _items;
     public RegionStore Store { get; private set; }
     public bool Creative => Info.IsCreative;
     public bool Paused => _pauseMenu != null;
@@ -97,15 +104,15 @@ public partial class WorldSession : Node3D
         string regionFolder = WorldStorage.RegionFolder(Info);
         if (regionFolder != null) Store = new RegionStore(regionFolder, _registry);
         Streamer = new ChunkStreamer(WorldData, Generator, _renderer, WorkerPool.DefaultThreadCount(), Store);
-        Art = new BlockArt(_registry, _materials);
+        _items = GameContent.Items;
+        Art = new BlockArt(_registry, _materials, _items);
 
         Editor = new WorldEditor { Name = "Editor" };
         Editor.Init(WorldData, Streamer, _registry, Art);
         Editor.BlockLanded = (x, y, z) => PushPlayerOutOf(x, y, z);
         AddChild(Editor);
 
-        Inventory = new PlayerInventory { Infinite = Creative };
-        LoadInventory();
+        Inventory = new PlayerInventory(_items) { Infinite = Creative };
 
         _keyboard = new KeyboardMouseInput { Settings = Settings, Enabled = false };
         Player = new PlayerController { Name = "Player" };
@@ -113,9 +120,21 @@ public partial class WorldSession : Node3D
         Player.CanFly = Creative;
         AddChild(Player);
 
+        ItemEntities = new ItemEntityManager { Name = "ItemEntities" };
+        ItemEntities.Init(WorldData, _registry, _items, Art, Player, Inventory);
+        AddChild(ItemEntities);
+        LoadInventory();
+
         Interaction = new BlockInteraction { Name = "Interaction", Enabled = false };
-        Interaction.Init(Editor, Player, Inventory, _registry, Art, Creative);
+        Interaction.Init(Editor, Player, Inventory, _registry, _items, Art, Creative);
+        Interaction.DropSink = (stack, pos) => ItemEntities.SpawnFromBlock(stack, pos.X, pos.Y, pos.Z);
+        Interaction.ToolBroke += item => Hud.ShowMessage($"Your {_items[item].DisplayName} broke", 2.5);
         AddChild(Interaction);
+
+        HeldItem = new HeldItem { Name = "HeldItem" };
+        HeldItem.Init(Inventory, Art, Player);
+        Player.Camera.AddChild(HeldItem);
+        Interaction.Swung += HeldItem.Swing;
 
         if (Info.HasPlayerPosition)
         {
@@ -136,7 +155,7 @@ public partial class WorldSession : Node3D
         Hud = new Hud { Name = "Hud" };
         _ui.AddChild(Hud);
         Hotbar = new HotbarUi { Name = "Hotbar", Creative = Creative };
-        Hotbar.Init(Inventory, _registry, Art);
+        Hotbar.Init(Inventory, _items, Art);
         Hud.AddChild(Hotbar);
         _debug = new DebugOverlay { Name = "Debug", Visible = false, SessionInfo = BuildDebugInfo };
         _ui.AddChild(_debug);
@@ -289,6 +308,17 @@ public partial class WorldSession : Node3D
     public override void _UnhandledInput(InputEvent e)
     {
         if (State != SessionState.Playing) return;
+        if (InventoryOpen)
+        {
+            if (e.IsActionPressed(InputSetup.Pause) || e.IsActionPressed(InputSetup.Inventory)) CloseInventory();
+            else
+            {
+                for (int i = 0; i < PlayerInventory.HotbarSize; i++)
+                    if (e.IsActionPressed(InputSetup.HotbarSlot(i)) && !InventoryScreen.HandleHotbarKey(i)) Inventory.Selected = i;
+            }
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if (e.IsActionPressed(InputSetup.Pause))
         {
             if (!Paused)
@@ -312,7 +342,9 @@ public partial class WorldSession : Node3D
                 return;
             }
         }
-        if (e.IsActionPressed(InputSetup.HotbarNext)) Inventory.Selected++;
+        if (e.IsActionPressed(InputSetup.Inventory)) OpenInventory();
+        else if (e.IsActionPressed(InputSetup.DropItem)) DropSelected(Input.IsKeyPressed(Key.Ctrl));
+        else if (e.IsActionPressed(InputSetup.HotbarNext)) Inventory.Selected++;
         else if (e.IsActionPressed(InputSetup.HotbarPrev)) Inventory.Selected--;
         else if (e.IsActionPressed(InputSetup.ToggleDebug)) _debug.Visible = !_debug.Visible;
         else if (e.IsActionPressed(InputSetup.TogglePerspective)) Player.CyclePerspective();
@@ -338,6 +370,7 @@ public partial class WorldSession : Node3D
         if (paused)
         {
             if (_pauseMenu != null) return;
+            if (InventoryOpen) CloseInventory();
             _pauseMenu = new PauseMenu(Settings, () => SetPaused(false), SaveAndQuitToTitle, SaveAndQuitGame);
             _ui.AddChild(_pauseMenu);
             Input.MouseMode = Input.MouseModeEnum.Visible;
@@ -383,6 +416,7 @@ public partial class WorldSession : Node3D
         Info.PlayerYaw = Player.Yaw;
         Info.PlayerPitch = Player.Pitch;
         Info.PlayerFlying = Player.Flying;
+        if (InventoryOpen) InventoryScreen.ReturnItems();
         SaveInventory();
         Editor.SettleFallingBlocks();
         try
@@ -409,35 +443,75 @@ public partial class WorldSession : Node3D
 
     private void LoadInventory()
     {
-        bool any = false;
-        foreach (var s in Info.Hotbar)
-        {
-            if (s.Slot < 0 || s.Slot >= PlayerInventory.HotbarSize || s.Count <= 0) continue;
-            if (!_registry.TryGet(s.Item, out var def))
-            {
-                GD.PushWarning($"[World] Hotbar item '{s.Item}' no longer exists; dropped");
-                continue;
-            }
-            Inventory.SetSlot(s.Slot, new ItemStack(def.ItemBlock, s.Count));
-            any = true;
-        }
-        if (!any && Creative && !Info.HasPlayerPosition)
+        var missing = new List<string>();
+        int loaded = InventoryPersistence.Load(Inventory, Info.Inventory.Count > 0 ? Info.Inventory : Info.Hotbar ?? new List<SavedStack>(), missing);
+        foreach (var m in missing) GD.PushWarning($"[World] Inventory item '{m}' no longer exists; dropped");
+        if (loaded == 0 && Creative && !Info.HasPlayerPosition)
             for (int i = 0; i < CreativeHotbar.Length; i++)
-                if (_registry.TryGet(CreativeHotbar[i], out var def))
-                    Inventory.SetSlot(i, new ItemStack(def.Id, PlayerInventory.MaxStack));
+                if (_items.TryGet(CreativeHotbar[i], out var def))
+                    Inventory.SetSlot(i, new ItemStack(def.Id, def.MaxStack));
         Inventory.Selected = Info.SelectedSlot;
+        foreach (var d in Info.DroppedItems)
+        {
+            if (!_items.TryGet(d.Item, out var def) || d.Count <= 0) continue;
+            ItemEntities.Spawn(new ItemStack(def.Id, d.Count, d.Damage), new NVec3(d.X, d.Y, d.Z), NVec3.Zero, 0, d.Age);
+        }
     }
 
     private void SaveInventory()
     {
-        Info.Hotbar.Clear();
-        for (int i = 0; i < PlayerInventory.HotbarSize; i++)
-        {
-            var st = Inventory[i];
-            if (st.IsEmpty) continue;
-            Info.Hotbar.Add(new SavedStack { Slot = i, Item = _registry[st.Block].Name, Count = st.Count });
-        }
+        Info.Inventory = InventoryPersistence.Save(Inventory);
+        Info.Hotbar = null;
         Info.SelectedSlot = Inventory.Selected;
+        Info.DroppedItems.Clear();
+        foreach (var e in ItemEntities.Entities)
+        {
+            var p = e.State.Position;
+            Info.DroppedItems.Add(new SavedItemEntity
+            {
+                Item = _items[e.Stack.Item].Name, Count = e.Stack.Count, Damage = e.Stack.Damage,
+                X = p.X, Y = p.Y, Z = p.Z, Age = e.State.Age,
+            });
+        }
+    }
+
+    // ------------------------------------------------------------ inventory screen and dropping
+
+    public void OpenInventory()
+    {
+        if (InventoryOpen || Paused || State != SessionState.Playing) return;
+        InventoryScreen = new InventoryScreen(Inventory, _items, _registry, GameContent.Recipes, Art, Creative, ThrowStack);
+        _ui.AddChild(InventoryScreen);
+        Input.MouseMode = Input.MouseModeEnum.Visible;
+        _keyboard.Enabled = false;
+        Interaction.Enabled = false;
+    }
+
+    public void CloseInventory()
+    {
+        if (!InventoryOpen) return;
+        InventoryScreen.ReturnItems();
+        InventoryScreen.QueueFree();
+        InventoryScreen = null;
+        if (!IsAutomated) Input.MouseMode = Input.MouseModeEnum.Captured;
+        _keyboard.Enabled = !IsAutomated;
+        Interaction.Enabled = true;
+    }
+
+    /// <summary>Throws a stack forward from the player (Q, or clicking outside the inventory panel).</summary>
+    public void ThrowStack(ItemStack stack)
+    {
+        if (stack.IsEmpty) return;
+        ItemEntities.Throw(stack, Player.EyePosition, Interaction.ViewDirection);
+    }
+
+    /// <summary>Q drops one item from the selected slot; Ctrl+Q drops the whole stack.</summary>
+    public void DropSelected(bool wholeStack)
+    {
+        var st = Inventory.SelectedStack;
+        if (st.IsEmpty) return;
+        ThrowStack(Inventory.TakeFromSlot(Inventory.Selected, wholeStack ? st.Count : 1));
+        HeldItem.Swing();
     }
 
     /// <summary>A block landed or was placed inside the player: lift them on top of it instead of trapping them.</summary>
@@ -516,7 +590,10 @@ public partial class WorldSession : Node3D
                 id => _registry.RenderOf[id] != BlockRenderType.None && _registry.RenderOf[id] != BlockRenderType.Liquid, out var hit))
         {
             sb.AppendLine($"Looking at {_registry[hit.Block].DisplayName} [{_registry[hit.Block].Name}] ({hit.X}, {hit.Y}, {hit.Z}) face {hit.NX},{hit.NY},{hit.NZ}  {hit.Distance:0.0} m");
-            if (Interaction.HasTarget && Interaction.BreakProgress > 0) sb.AppendLine($"Breaking {Interaction.BreakProgress * 100:0}%  (break time {Interaction.BreakTime(hit.Block):0.00} s)");
+            var harvest = Interaction.Harvest(hit.Block);
+            sb.AppendLine(harvest.Unbreakable ? "Unbreakable" :
+                $"Break time {harvest.Seconds:0.00} s with {(Inventory.SelectedItem?.DisplayName ?? "hand")}{(harvest.ToolMatches ? " (right tool)" : "")}{(harvest.Drops ? "" : " — drops nothing")}" +
+                (Interaction.BreakProgress > 0 ? $"  breaking {Interaction.BreakProgress * 100:0}%" : ""));
         }
         else
             sb.AppendLine("Looking at -");
@@ -525,6 +602,7 @@ public partial class WorldSession : Node3D
         sb.AppendLine($"Streaming: gen {Streamer.GenInFlight} / mesh {Streamer.MeshInFlight} in flight, {Streamer.PendingUploads} uploads queued, {Streamer.WorkerThreads} threads");
         sb.AppendLine($"Timing: column gen {Streamer.AvgGenMs:0.0} ms  chunk mesh {Streamer.AvgMeshMs:0.00} ms  render distance {Streamer.RenderDistance}  scale {GetViewport().Scaling3DScale:0.00}");
         sb.AppendLine($"Voxel data ≈ {WorldData.EstimateMemoryBytes() / 1048576.0:0} MB");
+        sb.AppendLine($"Items: {ItemEntities.Count} dropped in world, {ItemEntities.PickedUp} picked up; holding {Inventory.SelectedItem?.Name ?? "nothing"}");
         sb.AppendLine($"Mode {Info.GameMode}{(Player.Flying ? " (flying)" : "")}   edits {Editor.TotalEdits}  broken {Interaction.BlocksBroken}  placed {Interaction.BlocksPlaced}  falling {Editor.FallingCount}  updates queued {Editor.Updates.Pending}");
         sb.AppendLine(Store == null
             ? "Saving disabled for this world"

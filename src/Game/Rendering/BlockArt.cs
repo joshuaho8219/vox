@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Godot;
 using PrimalFrontier.Voxel.Blocks;
+using PrimalFrontier.Voxel.Items;
 using PrimalFrontier.Voxel.Meshing;
 using PrimalFrontier.Voxel.Textures;
 using PrimalFrontier.Voxel.World;
@@ -23,12 +24,67 @@ public sealed class BlockArt : IDisposable
     private readonly Dictionary<ushort, ImageTexture> _icons = new();
     private readonly Dictionary<ushort, ArrayMesh> _meshes = new();
     private readonly Dictionary<ushort, Color> _colors = new();
+    private readonly Dictionary<ushort, ImageTexture> _itemIcons = new();
+    private ItemRegistry _items;
     private ChunkMesher _mesher;
 
-    public BlockArt(BlockRegistry reg, BlockMaterials materials)
+    public BlockArt(BlockRegistry reg, BlockMaterials materials, ItemRegistry items = null)
     {
         _reg = reg;
         _materials = materials;
+        _items = items;
+    }
+
+    /// <summary>Inventory icon for any item: the isometric block icon for block items, a pixel-art sprite otherwise.</summary>
+    public Texture2D ItemIcon(ushort item)
+    {
+        if (item == 0 || _items == null) return null;
+        var def = _items[item];
+        if (def.IsBlock) return Icon(def.Block);
+        if (_itemIcons.TryGetValue(item, out var tex)) return tex;
+        Image img = null;
+        string overridePath = $"user://mods/items/{def.Name}.png";
+        if (FileAccess.FileExists(overridePath))
+        {
+            img = Image.LoadFromFile(ProjectSettings.GlobalizePath(overridePath));
+            if (img != null && !img.IsEmpty()) img.Convert(Image.Format.Rgba8);
+            else img = null;
+        }
+        img ??= Image.CreateFromData(ItemIconGenerator.Size, ItemIconGenerator.Size, false, Image.Format.Rgba8,
+            ItemIconGenerator.Generate(def.Icon, def.Name));
+        tex = ImageTexture.CreateFromImage(img);
+        img.Dispose();
+        _itemIcons[item] = tex;
+        return tex;
+    }
+
+    /// <summary>
+    /// A 3D representation of an item roughly <paramref name="size"/> metres across, centred on the
+    /// origin: a small block for block items (cross plants and others as a sprite).
+    /// </summary>
+    public Node3D CreateItemVisual(ushort item, float size)
+    {
+        var def = _items[item];
+        if (def.IsBlock && _reg.RenderOf[def.Block] is BlockRenderType.Cube or BlockRenderType.Leaves)
+        {
+            return new MeshInstance3D
+            {
+                Mesh = BlockMesh(def.Block),
+                Scale = Vector3.One * size,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
+            };
+        }
+        var icon = ItemIcon(item);
+        return new Sprite3D
+        {
+            Texture = icon,
+            PixelSize = size * 1.4f / Math.Max(1, icon.GetWidth()),
+            TextureFilter = BaseMaterial3D.TextureFilterEnum.Nearest,
+            AlphaCut = SpriteBase3D.AlphaCutMode.Discard,
+            Shaded = true,
+            DoubleSided = true,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
+        };
     }
 
     private byte[] Pixels(ushort id, BlockFace face)
@@ -180,6 +236,8 @@ public sealed class BlockArt : IDisposable
     public void Dispose()
     {
         foreach (var t in _icons.Values) t.Dispose();
+        foreach (var t in _itemIcons.Values) t.Dispose();
+        _itemIcons.Clear();
         foreach (var m in _meshes.Values) m.Dispose();
         _icons.Clear();
         _meshes.Clear();

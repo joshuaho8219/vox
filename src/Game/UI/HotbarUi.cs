@@ -2,6 +2,7 @@ using Godot;
 using PrimalFrontier.Game.Rendering;
 using PrimalFrontier.Voxel.Blocks;
 using PrimalFrontier.Voxel.Gameplay;
+using PrimalFrontier.Voxel.Items;
 
 namespace PrimalFrontier.Game.UI;
 
@@ -13,7 +14,7 @@ public partial class HotbarUi : Control
     private const float Pad = 6f;
 
     private PlayerInventory _inventory;
-    private BlockRegistry _reg;
+    private ItemRegistry _items;
     private BlockArt _art;
     private Label _name;
     private double _nameTime;
@@ -21,10 +22,10 @@ public partial class HotbarUi : Control
 
     public bool Creative { get; set; }
 
-    public void Init(PlayerInventory inventory, BlockRegistry reg, BlockArt art)
+    public void Init(PlayerInventory inventory, ItemRegistry items, BlockArt art)
     {
         _inventory = inventory;
-        _reg = reg;
+        _items = items;
         _art = art;
         _inventory.Changed += OnChanged;
     }
@@ -64,15 +65,15 @@ public partial class HotbarUi : Control
         QueueRedraw();
         if (_name == null) return;
         var stack = _inventory.SelectedStack;
-        ushort block = stack.IsEmpty ? (ushort)0 : stack.Block;
-        if (block == _lastSelectedBlock) return;
-        _lastSelectedBlock = block;
-        if (block == 0)
+        ushort item = stack.IsEmpty ? (ushort)0 : stack.Item;
+        if (item == _lastSelectedBlock) return;
+        _lastSelectedBlock = item;
+        if (item == 0)
         {
             _name.Visible = false;
             return;
         }
-        _name.Text = _reg[block].DisplayName;
+        _name.Text = _items[item].DisplayName;
         _name.Visible = true;
         _name.Modulate = Colors.White;
         _nameTime = 2.0;
@@ -94,21 +95,8 @@ public partial class HotbarUi : Control
         for (int i = 0; i < PlayerInventory.HotbarSize; i++)
         {
             var rect = new Rect2(Pad + i * (Slot + Gap), Pad, Slot, Slot);
-            DrawRect(rect, new Color(0.16f, 0.17f, 0.15f, 0.72f));
-            DrawRect(rect, new Color(0.4f, 0.42f, 0.36f, 0.8f), false, 1.5f);
-            var stack = _inventory[i];
-            if (!stack.IsEmpty)
-            {
-                var icon = _art.Icon(stack.Block);
-                if (icon != null) DrawTextureRect(icon, rect.Grow(-6), false);
-                if (!Creative && stack.Count > 1)
-                {
-                    string text = stack.Count.ToString();
-                    var pos = rect.End - new Vector2(4 + font.GetStringSize(text, HorizontalAlignment.Left, -1, 15).X, 5);
-                    DrawString(font, pos + new Vector2(1, 1), text, HorizontalAlignment.Left, -1, 15, new Color(0, 0, 0, 0.9f));
-                    DrawString(font, pos, text, HorizontalAlignment.Left, -1, 15, Colors.White);
-                }
-            }
+            ItemSlotPainter.DrawSlot(this, rect);
+            ItemSlotPainter.DrawStack(this, rect, _inventory[i], _art, _items, showCount: !Creative || _items[_inventory[i].Item].IsTool);
             string key = i == 9 ? "0" : (i + 1).ToString();
             DrawString(font, rect.Position + new Vector2(4, 13), key, HorizontalAlignment.Left, -1, 11, new Color(1, 1, 1, 0.45f));
         }

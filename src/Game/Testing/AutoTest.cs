@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 using System.Text.Json;
 using Godot;
@@ -8,6 +9,8 @@ using PrimalFrontier.Game.Core;
 using PrimalFrontier.Game.Player;
 using PrimalFrontier.Game.World;
 using PrimalFrontier.Voxel.Gameplay;
+using PrimalFrontier.Voxel.Items;
+using PrimalFrontier.Game.UI;
 using PrimalFrontier.Voxel.Generation;
 using PrimalFrontier.Voxel.Storage;
 using static PrimalFrontier.Voxel.VoxelConstants;
@@ -215,14 +218,46 @@ public partial class AutoTest : Node
         GD.Print($"[AutoTest] edit check {name}: {(ok ? "ok" : "FAILED " + detail)}");
     }
 
+    /// <summary>Holds attack on the aimed block until it breaks; returns the (frame-clamped) seconds it took, or -1 on timeout.</summary>
+    private async System.Threading.Tasks.Task<double> BreakAimed(double timeout, string shotLabel = null)
+    {
+        var inter = _session.Interaction;
+        int broken = inter.BlocksBroken;
+        double held = 0;
+        bool shot = shotLabel == null;
+        _input.AttackHeld = true;
+        while (inter.BlocksBroken == broken)
+        {
+            if (held > timeout || _finished)
+            {
+                _input.AttackHeld = false;
+                return -1;
+            }
+            await NextFrame();
+            held += Math.Min(GetProcessDeltaTime(), 0.1);
+            if (!shot && inter.BreakProgress > 0.5f)
+            {
+                shot = true;
+                CallDeferred(nameof(Capture), shotLabel);
+            }
+        }
+        _input.AttackHeld = false;
+        return held;
+    }
+
+    private static bool Near(double measured, double expected) => measured >= expected * 0.9 && measured <= expected + 0.35;
+
     private async void RunEditTest()
     {
         var s = _session;
         var reg = GameContent.Blocks;
+        var items = GameContent.Items;
         var ed = s.Editor;
         var inv = s.Inventory;
         var inter = s.Interaction;
-        ushort stone = reg.IdOf("stone"), dirt = reg.IdOf("dirt"), sand = reg.IdOf("sand"), log = reg.IdOf("oak_log");
+        ushort stone = reg.IdOf("stone"), dirt = reg.IdOf("dirt"), sand = reg.IdOf("sand");
+        ushort dirtItem = items.IdOf("dirt"), cobbleItem = items.IdOf("cobblestone"), logItem = items.IdOf("oak_log");
+        ushort pickaxe = items.IdOf("flint_pickaxe");
         try
         {
             await Frames(5);
@@ -238,64 +273,110 @@ public partial class AutoTest : Node
             for (int dz = -3; dz <= 2; dz++)
             for (int dx = -2; dx <= 2; dx++)
                 Put(sx + dx, py, sz + dz, stone);
-            Put(sx, py, sz - 2, dirt);          // break target
-            Put(sx, py + 2, sz - 2, stone);     // eye-level wall for the side placement
+            Put(sx, py + 1, sz - 1, dirt);       // hand-break target (drop lands on the platform)
+            Put(sx + 1, py + 1, sz - 1, stone);  // stone by hand: slow, no drop
+            Put(sx - 1, py + 1, sz - 1, stone);  // stone with the crafted pickaxe
+            Put(sx, py + 2, sz - 2, stone);      // eye-level wall for the side placement
             s.Player.Teleport(new System.Numerics.Vector3(sx + 0.5f, py + 1, sz + 0.5f), 0f, 0f);
             Check("platform_built", ed.GetBlock(sx, py, sz) == stone);
             await Until(() => s.Player.OnGround, 5);
             await Frames(3);
 
-            // 1. Survival breaking takes hardness x 1.5 s and gives the drop.
-            Aim(new Vector3(sx + 0.5f, py + 0.9f, sz - 1.5f));
+            // 1. Dirt by hand: hardness x 1.5 s, drops an item entity that the player picks up.
+            Aim(new Vector3(sx + 0.5f, py + 1.5f, sz - 0.5f));
             await Frames(3);
             Check("target_dirt", inter.HasTarget && inter.Target.Block == dirt, $"target {inter.Target.X},{inter.Target.Y},{inter.Target.Z} block {inter.Target.Block}");
             float expected = inter.BreakTime(dirt);
-            int broken = inter.BlocksBroken;
-            double held = 0;
-            bool shotTaken = false;
-            _input.AttackHeld = true;
-            while (inter.BlocksBroken == broken && held < 10)
-            {
-                await NextFrame();
-                held += Math.Min(GetProcessDeltaTime(), 0.1);
-                if (!shotTaken && inter.BreakProgress > 0.5f)
-                {
-                    shotTaken = true;
-                    CallDeferred(nameof(Capture), "breaking_cracks");
-                }
-            }
-            _input.AttackHeld = false;
-            _edit["break_time_expected_s"] = Math.Round(expected, 2);
-            _edit["break_time_measured_s"] = Math.Round(held, 2);
-            Check("break_dirt", ed.GetBlock(sx, py, sz - 2) == 0, $"block now {ed.GetBlock(sx, py, sz - 2)}");
-            Check("break_duration", held >= expected * 0.9 && held <= expected + 0.35, $"held {held:0.00}s expected {expected:0.00}s");
-            Check("drop_collected", inv[0].Block == dirt && inv[0].Count == 1, $"slot0 {inv[0].Block}x{inv[0].Count}");
+            int entitiesBefore = s.ItemEntities.Count;
+            double held = await BreakAimed(10, "breaking_cracks");
+            _edit["dirt_break_expected_s"] = Math.Round(expected, 2);
+            _edit["dirt_break_measured_s"] = Math.Round(held, 2);
+            Check("break_dirt", ed.GetBlock(sx, py + 1, sz - 1) == 0 && Near(held, expected), $"held {held:0.00}s expected {expected:0.00}s");
+            Check("drop_spawned", s.ItemEntities.Count == entitiesBefore + 1, $"entities {s.ItemEntities.Count - entitiesBefore}");
+            bool picked = await Until(() => inv.CountOf(dirtItem) == 1, 5);
+            Check("drop_picked_up", picked && s.ItemEntities.Count == entitiesBefore, $"dirt in inventory {inv.CountOf(dirtItem)}, entities {s.ItemEntities.Count}");
 
-            // 2. Placing on a top face consumes the item.
+            // 2. Stone by hand is slow (wrong tool) and drops nothing.
+            Aim(new Vector3(sx + 1.5f, py + 1.5f, sz - 0.5f));
+            await Frames(3);
+            var handStone = inter.Harvest(stone);
+            entitiesBefore = s.ItemEntities.Count;
+            held = await BreakAimed(20);
+            await Frames(10);
+            _edit["stone_by_hand_expected_s"] = Math.Round(handStone.Seconds, 2);
+            _edit["stone_by_hand_measured_s"] = Math.Round(held, 2);
+            Check("stone_by_hand_no_drop", !handStone.Drops && Near(held, handStone.Seconds) && s.ItemEntities.Count == entitiesBefore,
+                $"held {held:0.00}s expected {handStone.Seconds:0.00}s, new entities {s.ItemEntities.Count - entitiesBefore}");
+
+            // 3. Craft a flint pickaxe through the real inventory screen (2x2 hand crafting).
+            inv.Clear();
+            inv.SetSlot(0, new ItemStack(items.IdOf("flint"), 2));
+            inv.SetSlot(1, new ItemStack(items.IdOf("stick"), 1));
+            inv.SetSlot(2, new ItemStack(items.IdOf("plant_fiber"), 1));
+            s.OpenInventory();
+            await Frames(2);
+            var screen = s.InventoryScreen;
+            Check("inventory_opens", screen != null);
+            if (screen != null)
+            {
+                screen.Click(InventoryScreen.Area.Inventory, 0, false, false); // pick up both flint
+                screen.Click(InventoryScreen.Area.Craft, 0, true, false);      // one into each top cell
+                screen.Click(InventoryScreen.Area.Craft, 1, true, false);
+                screen.Click(InventoryScreen.Area.Inventory, 1, false, false); // stick
+                screen.Click(InventoryScreen.Area.Craft, 2, false, false);
+                screen.Click(InventoryScreen.Area.Inventory, 2, false, false); // fiber
+                screen.Click(InventoryScreen.Area.Craft, 3, false, false);
+                Check("recipe_matches", screen.Crafting.Output.Item == pickaxe, $"output {screen.Crafting.Output}");
+                await Frames(2);
+                await CaptureNow("inventory_crafting");
+                screen.Click(InventoryScreen.Area.Output, 0, false, false);    // take the pickaxe
+                screen.Click(InventoryScreen.Area.Inventory, 0, false, false); // put it in slot 1
+                Check("crafted_pickaxe", inv[0].Item == pickaxe && screen.Cursor.IsEmpty && screen.Crafting.Cells.All(c => c.IsEmpty),
+                    $"slot0 {inv[0]}, cursor {screen.Cursor}");
+                s.CloseInventory();
+            }
+            await Frames(2);
+            Check("inventory_closes", s.InventoryScreen == null && inter.Enabled);
+
+            // 4. Stone with the pickaxe: hardness x 1.5 / speed, drops cobblestone, wears the tool.
             inv.Selected = 0;
+            Aim(new Vector3(sx - 0.5f, py + 1.5f, sz - 0.5f));
+            await Frames(3);
+            var pickStone = inter.Harvest(stone);
+            held = await BreakAimed(10);
+            _edit["stone_with_pickaxe_expected_s"] = Math.Round(pickStone.Seconds, 2);
+            _edit["stone_with_pickaxe_measured_s"] = Math.Round(held, 2);
+            Check("stone_with_pickaxe", pickStone.Drops && Near(held, pickStone.Seconds), $"held {held:0.00}s expected {pickStone.Seconds:0.00}s");
+            Check("tool_wear", inv[0].Item == pickaxe && inv[0].Damage == 1, $"slot0 {inv[0]}");
+            picked = await Until(() => inv.CountOf(cobbleItem) == 1, 5);
+            Check("cobblestone_collected", picked, $"cobblestone {inv.CountOf(cobbleItem)}");
+
+            // 5. Placing on a top face consumes the item.
+            int cobbleSlot = Enumerable.Range(0, PlayerInventory.HotbarSize).First(i => inv[i].Item == cobbleItem);
+            inv.Selected = cobbleSlot;
             Aim(new Vector3(sx + 0.5f, py + 1f, sz - 0.5f));
             await Frames(3);
             _input.UseHeld = true;
             await Frames(2);
             _input.UseHeld = false;
             await Frames(2);
-            Check("place_dirt", ed.GetBlock(sx, py + 1, sz - 1) == dirt, $"block {ed.GetBlock(sx, py + 1, sz - 1)}");
-            Check("place_consumed", inv[0].IsEmpty, $"slot0 {inv[0].Block}x{inv[0].Count}");
+            Check("place_block", ed.GetBlock(sx, py + 1, sz - 1) == reg.IdOf("cobblestone"), $"block {ed.GetBlock(sx, py + 1, sz - 1)}");
+            Check("place_consumed", inv.CountOf(cobbleItem) == 0, $"cobblestone left {inv.CountOf(cobbleItem)}");
             CallDeferred(nameof(Capture), "placed_block");
 
-            // 3. Placing into the player's own cell is refused.
-            inv.Add(reg.IdOf("cobblestone"), 5);
-            inv.Selected = 0;
+            // 6. Placing into the player's own cell is refused.
+            inv.Add(cobbleItem, 5);
+            inv.Selected = cobbleSlot;
             Aim(new Vector3(sx + 0.5f, py + 1f, sz + 0.5f));
             await Frames(3);
             _input.UseHeld = true;
             await Frames(2);
             _input.UseHeld = false;
-            Check("no_place_inside_player", ed.GetBlock(sx, py + 1, sz) == 0 && inv[0].Count == 5, $"block {ed.GetBlock(sx, py + 1, sz)} count {inv[0].Count}");
+            Check("no_place_inside_player", ed.GetBlock(sx, py + 1, sz) == 0 && inv.CountOf(cobbleItem) == 5, $"block {ed.GetBlock(sx, py + 1, sz)} count {inv.CountOf(cobbleItem)}");
 
-            // 4. Logs placed against a north/south face lie along Z.
-            inv.Add(log, 2);
-            inv.Selected = 1;
+            // 7. Logs placed against a north/south face lie along Z.
+            inv.Add(logItem, 2);
+            inv.Selected = Enumerable.Range(0, PlayerInventory.HotbarSize).First(i => inv[i].Item == logItem);
             Aim(new Vector3(sx + 0.5f, py + 2.6f, sz - 1f));
             await Frames(3);
             _input.UseHeld = true;
@@ -305,6 +386,13 @@ public partial class AutoTest : Node
             Check("log_axis_z", placedLog == reg.IdOf("oak_log[z]"), $"block {(placedLog == 0 ? "air" : reg[placedLog].Name)}");
             placedByTest.Add(new Vector3I(sx, py + 1, sz - 1));
             placedByTest.Add(new Vector3I(sx, py + 2, sz - 1));
+
+            // 8. Q drops one item as an entity in front of the player.
+            entitiesBefore = s.ItemEntities.Count;
+            s.DropSelected(false);
+            await Frames(1);
+            Check("drop_key", inv.CountOf(logItem) == 0 && s.ItemEntities.Count == entitiesBefore + 1,
+                $"logs {inv.CountOf(logItem)}, new entities {s.ItemEntities.Count - entitiesBefore}");
 
             // 5. Unsupported sand falls and lands on the platform.
             long landed = ed.BlocksLanded;
@@ -322,13 +410,14 @@ public partial class AutoTest : Node
             await Frames(3);
             _input.PickPressed = true;
             await Frames(2);
-            Check("creative_pick", inv.SelectedStack.Block == stone, $"selected {inv.SelectedStack.Block}");
-            broken = inter.BlocksBroken;
+            Check("creative_pick", inv.SelectedStack.Item == items.IdOf("stone"), $"selected {inv.SelectedStack}");
+            int broken = inter.BlocksBroken;
+            entitiesBefore = s.ItemEntities.Count;
             _input.AttackHeld = true;
             await Frames(2);
             _input.AttackHeld = false;
-            Check("creative_instant_break", inter.BlocksBroken == broken + 1 && ed.GetBlock(sx - 2, py, sz - 1) == 0,
-                $"broken {inter.BlocksBroken - broken}, block {ed.GetBlock(sx - 2, py, sz - 1)}");
+            Check("creative_instant_break", inter.BlocksBroken == broken + 1 && ed.GetBlock(sx - 2, py, sz - 1) == 0 && s.ItemEntities.Count == entitiesBefore,
+                $"broken {inter.BlocksBroken - broken}, block {ed.GetBlock(sx - 2, py, sz - 1)}, drops {s.ItemEntities.Count - entitiesBefore}");
             // Creative flight: double-tap jump, hold to rise, touching down ends it.
             var player = s.Player;
             player.CanFly = true;
@@ -377,6 +466,7 @@ public partial class AutoTest : Node
 
             // Clean up so the exploration run starts from the normal terrain.
             foreach (var p in placedByTest) ed.SetBlock(p.X, p.Y, p.Z, 0);
+            s.ItemEntities.Clear();
             await Frames(2);
             s.Player.Teleport(_spawnPos, 0f, -5f);
         }
@@ -426,6 +516,14 @@ public partial class AutoTest : Node
         _nextShot = _sinceSpawn + Math.Max(4.0, _duration / 8.0);
         // Capture after the frame renders with the new state.
         CallDeferred(nameof(Capture), label);
+    }
+
+    private async System.Threading.Tasks.Task CaptureNow(string label)
+    {
+        await ToSignal(RenderingServer.Singleton, RenderingServerInstance.SignalName.FramePostDraw);
+        string path = System.IO.Path.Combine(_outDir, $"{_shotIndex:00}_{label}.png");
+        using (var img = _session.GetViewport().GetTexture().GetImage()) img.SavePng(path);
+        _screenshots.Add(path);
     }
 
     private async void Capture(string label)

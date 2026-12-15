@@ -68,6 +68,12 @@ public sealed class BlockDefinition
     public string Placement { get; internal set; } = "";
     public IReadOnlyList<BlockDrop> Drops { get; internal set; } = new List<BlockDrop>();
 
+    /// <summary>Content tags (e.g. "planks", "logs") used by recipes as "#tag"; inherited by the block's item.</summary>
+    public IReadOnlyList<string> Tags { get; internal set; } = System.Array.Empty<string>();
+
+    /// <summary>False for blocks that never exist as an inventory item (air, liquids, or "item": false).</summary>
+    public bool HasItem { get; internal set; } = true;
+
     /// <summary>True when blocks.json gives no "drops" list: the block drops itself (its item).</summary>
     public bool DropsSelf { get; internal set; } = true;
 

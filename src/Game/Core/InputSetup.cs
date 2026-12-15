@@ -27,6 +27,7 @@ public static class InputSetup
     public const string HotbarPrev = "hotbar_prev";
     public const string ToggleHud = "toggle_hud";
     public const string Screenshot = "screenshot";
+    public const string DropItem = "drop_item";
 
     public static string HotbarSlot(int i) => $"hotbar_{i}";
 
@@ -41,6 +42,7 @@ public static class InputSetup
         Key(Crouch, global::Godot.Key.Ctrl);
         Key(Inventory, global::Godot.Key.E);
         Key(Interact, global::Godot.Key.F);
+        Key(DropItem, global::Godot.Key.Q);
         Key(TogglePerspective, global::Godot.Key.V);
         Key(ToggleDebug, global::Godot.Key.F3);
         Key(ToggleHud, global::Godot.Key.F1);

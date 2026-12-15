@@ -1,0 +1,23 @@
+{
+  "_comment": "Non-block items. Every block (except air and liquids) also gets an item with the block's name automatically. Icons are drawn procedurally by ItemIconGenerator from 'icon' (shape + colours); a 32x32 PNG at user://mods/items/<name>.png overrides it. Tool tiers: 0 = hand, 1 = flint, 2 = copper, 3 = bronze (later eras).",
+  "items": [
+    { "name": "stick", "displayName": "Stick", "maxStack": 64, "icon": { "shape": "stick", "colors": ["#4c3420", "#7a5638", "#9b7a4c"] } },
+    { "name": "flint", "displayName": "Flint", "maxStack": 64, "icon": { "shape": "shard", "colors": ["#1f2124", "#3a3d42", "#5c6067", "#8a8f97"] } },
+    { "name": "plant_fiber", "displayName": "Plant Fiber", "maxStack": 64, "icon": { "shape": "fiber", "colors": ["#2f4a1d", "#4d7a2e", "#79a84a"] } },
+    { "name": "coal", "displayName": "Coal", "maxStack": 64, "icon": { "shape": "lump", "colors": ["#0f0f11", "#1f1f23", "#34343a", "#52525a"] } },
+
+    { "name": "flint_pickaxe", "displayName": "Flint Pickaxe", "tool": "pickaxe", "tier": 1, "durability": 64, "speed": 2.5,
+      "icon": { "shape": "pickaxe", "colors": ["#1f2124", "#3a3d42", "#5c6067", "#8a8f97"], "handle": ["#4c3420", "#7a5638", "#9b7a4c"], "binding": "#79a84a" } },
+    { "name": "flint_axe", "displayName": "Flint Hatchet", "tool": "axe", "tier": 1, "durability": 64, "speed": 2.5,
+      "icon": { "shape": "axe", "colors": ["#1f2124", "#3a3d42", "#5c6067", "#8a8f97"], "handle": ["#4c3420", "#7a5638", "#9b7a4c"], "binding": "#79a84a" } },
+    { "name": "flint_shovel", "displayName": "Flint Spade", "tool": "shovel", "tier": 1, "durability": 64, "speed": 2.5,
+      "icon": { "shape": "shovel", "colors": ["#1f2124", "#3a3d42", "#5c6067", "#8a8f97"], "handle": ["#4c3420", "#7a5638", "#9b7a4c"], "binding": "#79a84a" } },
+
+    { "name": "copper_pickaxe", "displayName": "Copper Pickaxe", "tool": "pickaxe", "tier": 2, "durability": 192, "speed": 4.0,
+      "icon": { "shape": "pickaxe", "colors": ["#6e3c1e", "#a05a30", "#c97c48", "#e8a070"], "handle": ["#4c3420", "#7a5638", "#9b7a4c"] } },
+    { "name": "copper_axe", "displayName": "Copper Axe", "tool": "axe", "tier": 2, "durability": 192, "speed": 4.0,
+      "icon": { "shape": "axe", "colors": ["#6e3c1e", "#a05a30", "#c97c48", "#e8a070"], "handle": ["#4c3420", "#7a5638", "#9b7a4c"] } },
+    { "name": "copper_shovel", "displayName": "Copper Shovel", "tool": "shovel", "tier": 2, "durability": 192, "speed": 4.0,
+      "icon": { "shape": "shovel", "colors": ["#6e3c1e", "#a05a30", "#c97c48", "#e8a070"], "handle": ["#4c3420", "#7a5638", "#9b7a4c"] } }
+  ]
+}

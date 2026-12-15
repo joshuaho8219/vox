@@ -51,6 +51,14 @@ coyote time 0.12 s; jump buffer 0.15 s; player box 0.6 × 1.8 m (1.5 m crouched)
   10.9 m/s (21.6 m/s sprinting, 7.5 m/s vertical).
 - Sand and gravel fall; water floods dug holes below sea level that touch water.
 
+## Items and tools (Phase 3 values)
+- Tiers: 0 hand, 1 flint, 2 copper (later: bronze, iron, …). Stone, cobblestone and coal need a tier 1
+  pickaxe to drop; copper ore needs tier 2.
+- Break time = hardness × 1.5 s ÷ tool speed when the tool type matches; × 10/3 when the block's
+  tier requirement is not met (and nothing drops). Flint tools: speed 2.5, 64 uses. Copper: 4.0, 192 uses.
+- First-pickaxe loop: punch trees → planks → sticks; dig gravel for flint; cut tall grass for fiber.
+- Dropped items: 0.4 s pickup delay (1.5 s when thrown), 2.2 m magnet, despawn after 5 minutes.
+
 ## Time
 Day = 40 real minutes by default (configurable in later world settings); 8-phase moon cycle.
 Seasons, weather and biome-specific skies arrive in Phase 7.

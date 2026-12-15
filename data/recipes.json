@@ -1,0 +1,12 @@
+{
+  "_comment": "Crafting recipes. 'shaped' patterns use one character per item ('key'); spaces are empty cells. Patterns are matched anywhere in the grid and, with 'mirror', also flipped left-right. 'size' is the smallest grid that fits (2 = hand crafting in the inventory, 3 = workbench from Phase 4).",
+  "recipes": [
+    { "id": "oak_planks", "type": "shapeless", "ingredients": ["oak_log"], "result": { "item": "oak_planks", "count": 4 } },
+    { "id": "birch_planks", "type": "shapeless", "ingredients": ["birch_log"], "result": { "item": "birch_planks", "count": 4 } },
+    { "id": "pine_planks", "type": "shapeless", "ingredients": ["pine_log"], "result": { "item": "pine_planks", "count": 4 } },
+    { "id": "sticks", "type": "shaped", "pattern": ["#", "#"], "key": { "#": "#planks" }, "result": { "item": "stick", "count": 4 } },
+    { "id": "flint_pickaxe", "type": "shaped", "mirror": true, "pattern": ["ff", "/s"], "key": { "f": "flint", "/": "stick", "s": "plant_fiber" }, "result": { "item": "flint_pickaxe" } },
+    { "id": "flint_axe", "type": "shaped", "mirror": true, "pattern": ["ff", "/ "], "key": { "f": "flint", "/": "stick" }, "result": { "item": "flint_axe" } },
+    { "id": "flint_shovel", "type": "shaped", "pattern": ["f", "/"], "key": { "f": "flint", "/": "stick" }, "result": { "item": "flint_shovel" } }
+  ]
+}

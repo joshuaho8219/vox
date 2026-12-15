@@ -6,8 +6,8 @@ Living document. Each phase must ship a playable build that keeps all previous f
 | --- | --- | --- |
 | 1 | Project setup, voxel engine, terrain, player movement | **Done (v0.1.0)** |
 | 2 | Block destruction & placement, hotbar, block outline, terrain saving (compressed region files) | **Done (v0.2.0)** |
-| 3 | Inventory, items, tools, resource drops | Next |
-| 4 | Crafting, workstations, equipment | Planned |
+| 3 | Inventory, items, tools, resource drops | **Done (v0.3.0)** |
+| 4 | Crafting, workstations, equipment | Next |
 | 5 | Health, stamina, hunger, thirst, temperature | Planned |
 | 6 | Advanced world generation: full biome roster, rivers, caves, aquifers, structures groundwork | Planned |
 | 7 | Lighting (sky/block light), shaders, water, weather, seasons | Planned |
@@ -37,13 +37,24 @@ Moved out of Phase 2:
   underground chunks non-uniform and memory matters most. The on-disk format is already palette based.
 - Dropped item entities in the world (drops go straight to the hotbar) → Phase 3 with the item system.
 
-## Phase 3 plan (next)
-1. Item registry (`data/items.json`): block items, materials (flint, sticks, plant fiber), tools.
-2. Full inventory screen (E): 36 slots + hotbar, drag and drop, split stacks, shift-click.
-3. Dropped item entities with pickup, merging and despawn; drops from blocks with chances.
-4. Tools with tiers and durability; harvest-tool rules from `harvestTool`/`harvestTier`; break speed
-   multipliers; correct drops only with the right tool.
-5. Persist the full inventory and dropped items; unit tests for stacking, tools and drop tables.
+## Phase 3 outcome
+Delivered: item registry (`data/items.json`, block items generated automatically, tags), procedural
+item icons, 40-slot inventory with the inventory screen (click/right-click/shift-click/number-key
+swap, drop outside), Creative catalogue, dropped item entities (physics, magnet pickup, merging,
+despawn, persistence), Q / Ctrl+Q dropping, tools with type, tier, speed and durability, harvest
+rules (wrong tool = slower and no drops for tiered blocks), first-person held item.
+
+Pulled forward from Phase 4: **2×2 hand crafting** with shaped (mirrorable, tag-aware) and
+shapeless recipes in `data/recipes.json`. Without it, stone (now needing a pickaxe) would have been
+unobtainable in Survival. Copper tools exist (Creative) but get their recipe with smelting in Phase 4.
+
+## Phase 4 plan (next)
+1. Workbench block with a 3×3 grid; recipe book UI listing known recipes with ingredients.
+2. Stone tools, furnace/kiln block with fuel (coal, wood) and smelting (copper ore → copper ingot),
+   copper tool recipes.
+3. Equipment slots (head, body, legs, feet, off-hand) with armour items and their stats stored for Phase 5.
+4. Torches as the first light-emitting craftable (rendered; light propagation in Phase 7).
+5. Tests: 3×3 matching, smelting timing, fuel values, equipment persistence.
 
 ## Technical debt to schedule
 - Distance-based LOD meshes for far chunks (Phase 7 or 20).

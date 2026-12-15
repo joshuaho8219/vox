@@ -1,5 +1,42 @@
 # Changelog
 
+## [0.3.0] — Phase 3: inventory, items, tools, resource drops
+
+### Added
+- Item system in the core library: `ItemRegistry` (one item per placeable block plus `data/items.json`),
+  item tags (`planks`, `logs`), stack limits, tools with type, tier, mining speed and durability.
+- Procedural pixel-art item icons (`ItemIconGenerator`: pickaxe, axe, shovel, stick, shard, fiber, lump),
+  overridable with PNGs in `user://mods/items/`.
+- New items: stick, flint, plant fiber, coal, flint pickaxe/hatchet/spade (tier 1), copper
+  pickaxe/axe/shovel (tier 2, Creative until smelting arrives). New blocks: birch and pine planks.
+- 40-slot inventory (hotbar + 3 rows) and an inventory screen (E): left click take/put/merge/swap,
+  right click half/one, shift-click quick-move, number keys over a slot swap with the hotbar, click
+  outside the panel to drop, tooltips with tool stats and harvest requirements.
+- 2×2 hand crafting with shaped (mirrorable, tag-aware) and shapeless recipes from `data/recipes.json`:
+  logs → planks, planks → sticks, flint tools. Shift-click the result to craft as many as possible.
+- Creative inventory: scrollable catalogue of every item; shift-click to add a stack, drop a stack on
+  the catalogue to delete it.
+- Harvest rules: matching tools divide break time by their speed; blocks with a harvest tier (stone,
+  cobblestone, coal seam, copper ore) need a tool of that type and tier to drop anything and take
+  10/3 longer otherwise. Tools lose one durability per block and break when worn out; durability bars
+  on icons.
+- Dropped item entities: blocks pop their drops into the world; items fall, slide, float in water,
+  merge with nearby identical stacks, are pulled to the player and collected, despawn after 5 minutes,
+  and are saved with the world. Q drops one item, Ctrl+Q the whole stack.
+- First-person held item with swing animation.
+- Debug overlay: break time with the held item, whether it drops, dropped item counts.
+- Tests: 50 unit tests (items, icons, inventory operations, crafting, harvest rules, item physics,
+  persistence). Autotest editing scenario extended (hand vs pickaxe timing and drops, pickup,
+  crafting through the inventory screen, tool wear, Q drop); the menu test opens the Creative
+  inventory with E, takes a tool from the catalogue and verifies inventory and dropped items persist.
+
+### Changed
+- Breaking stone by hand no longer yields cobblestone: craft a flint pickaxe first (flint comes from
+  gravel, plant fiber from tall grass, sticks from planks).
+- Coal seams drop coal. Drops are world items instead of going straight to the hotbar.
+- world.json format 3: `Inventory` (40 slots, with tool wear) and `DroppedItems`; format 2 hotbars
+  are migrated on load.
+
 ## [0.2.0] — Phase 2: breaking, placing, hotbar, terrain saving
 
 ### Added

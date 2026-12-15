@@ -4,7 +4,7 @@ An original open-world voxel survival sandbox: block-by-block building freedom c
 prehistoric-creature taming, survival systems and technological progression. Built with
 **Godot 4.3 (.NET) and C#**.
 
-> Current state: **Phase 2 — block breaking/placing, hotbar, terrain saving** (see [ROADMAP.md](ROADMAP.md)).
+> Current state: **Phase 3 — inventory, items, tools, resource drops** (see [ROADMAP.md](ROADMAP.md)).
 
 ![Phase 1 overview](docs/screenshots/phase1_overview.png)
 
@@ -19,7 +19,9 @@ prehistoric-creature taming, survival systems and technological progression. Bui
 - Break blocks (timed by hardness, with cracks and particles) and collect them in a 10-slot hotbar;
   place them back (logs orient to the face you click). Sand and gravel fall, plants pop off when
   their support is removed, and holes dug next to the sea flood.
-- Creative mode: unlimited blocks, instant breaking, pick block (middle click) and flight
+- Collect drops as items in the world, manage a 40-slot inventory (E), hand-craft planks, sticks and
+  flint tools, and use tools: the right tool is faster, stone needs a pickaxe, and tools wear out.
+- Creative mode: item catalogue, unlimited blocks, instant breaking, pick block (middle click) and flight
   (double-tap Space).
 - Explore an effectively infinite, deterministic procedural landscape: hills, valleys, mountains,
   snowy peaks, beaches, oceans and lakes; oak, birch and pine forests, grasslands and deserts.
@@ -91,14 +93,14 @@ runs the unit tests plus two in-engine acceptance tests and writes screenshots a
 to `autotest_output/`:
 
 - `-- --autotest [--seed=TEXT] [--duration=S] [--render-distance=N] [--preset=low|medium|high|ultra] [--out=DIR]`
-  creates a seeded world, runs a scripted editing scenario on a floating test platform (break timing,
-  drops, placement rules, log orientation, falling sand, creative pick/instant break, region-file
-  round-trip), then sprints the player across the terrain, checks the player never falls through
+  creates a seeded world, runs a scripted scenario on a floating test platform (hand vs pickaxe break
+  timing and drops, item pickup, crafting through the inventory screen, tool wear, placement rules,
+  log orientation, Q drop, falling sand, creative pick/instant break/flight, region-file round-trip), then sprints the player across the terrain, checks the player never falls through
   terrain, re-generates the spawn column to verify determinism, records frame times and streaming
   statistics, and exits 0/1.
 - `-- --menutest [--out=DIR]` presses the real menu buttons: title → settings → world list → create a
-  Creative world → in-game (hotbar key, block edit) → pause → settings → save & quit → reopen the world
-  and verify the edited block, game mode and hotbar selection persisted → save & quit → delete it.
+  Creative world → in-game (hotbar key, block edit, inventory screen via E, catalogue, dropped item) → pause → settings → save & quit → reopen the world
+  and verify the edited block, game mode, hotbar selection, inventory and dropped item persisted → save & quit → delete it.
 
 CPU benchmark of generation and meshing:
 
@@ -114,7 +116,8 @@ shaders/         Terrain, foliage, water, sky and menu shaders
 scenes/Main.tscn Entry scene (GameRoot)
 src/Voxel/       Engine-independent core (no Godot types): noise, generation, chunk storage,
                  greedy meshing, voxel physics/raycasts, procedural textures, save format
-                 (Storage/), inventory and block-update rules (Gameplay/)
+                 (Storage/), items, recipes and harvest rules (Items/), inventory, item physics
+                 and block-update rules (Gameplay/)
 src/Game/        Godot layer: streaming, editing, interaction, rendering, player, environment, UI,
                  test harnesses
 tests/           xUnit tests for src/Voxel
@@ -127,6 +130,8 @@ See [ARCHITECTURE.md](ARCHITECTURE.md), [GAME_DESIGN.md](GAME_DESIGN.md), [CONTR
 ## Modding hooks (early)
 
 - Blocks are defined in `data/blocks.json`; textures in `data/textures.json` (procedural recipes).
+- Items are defined in `data/items.json`, recipes in `data/recipes.json`; item icons can be replaced
+  with 32×32 PNGs in `user://mods/items/<item>.png`.
 - Any block texture can be replaced by dropping a 32×32 PNG named after the texture into
   `user://mods/textures/` (e.g. `%APPDATA%/Godot/app_userdata/Primal Frontier/mods/textures/stone.png`).
 

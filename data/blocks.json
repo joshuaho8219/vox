@@ -49,7 +49,7 @@
       "hardness": 0.2, "harvestTool": "shovel", "material": "snow", "temperatureConductivity": 0.1
     },
     {
-      "name": "oak_log", "displayName": "Oak Log", "render": "cube",
+      "name": "oak_log", "tags": ["logs"], "displayName": "Oak Log", "render": "cube",
       "textures": { "top": "oak_log_top", "bottom": "oak_log_top", "side": "oak_log_side" },
       "hardness": 2.0, "harvestTool": "axe", "material": "wood", "flammability": 5, "placement": "axis",
       "drops": [ { "item": "oak_log", "count": 1 } ]
@@ -60,7 +60,7 @@
       "drops": [ { "item": "stick", "count": 1, "chance": 0.08 } ]
     },
     {
-      "name": "birch_log", "displayName": "Pale Birch Log", "render": "cube",
+      "name": "birch_log", "tags": ["logs"], "displayName": "Pale Birch Log", "render": "cube",
       "textures": { "top": "birch_log_top", "bottom": "birch_log_top", "side": "birch_log_side" },
       "hardness": 2.0, "harvestTool": "axe", "material": "wood", "flammability": 5, "placement": "axis"
     },
@@ -69,7 +69,7 @@
       "textures": { "all": "birch_leaves" }, "hardness": 0.2, "material": "foliage", "flammability": 30
     },
     {
-      "name": "pine_log", "displayName": "Pine Log", "render": "cube",
+      "name": "pine_log", "tags": ["logs"], "displayName": "Pine Log", "render": "cube",
       "textures": { "top": "pine_log_top", "bottom": "pine_log_top", "side": "pine_log_side" },
       "hardness": 2.0, "harvestTool": "axe", "material": "wood", "flammability": 5, "placement": "axis"
     },
@@ -78,7 +78,7 @@
       "textures": { "all": "pine_leaves" }, "hardness": 0.2, "material": "foliage", "flammability": 30
     },
     {
-      "name": "oak_planks", "displayName": "Oak Planks", "render": "cube", "textures": { "all": "oak_planks" },
+      "name": "oak_planks", "tags": ["planks"], "displayName": "Oak Planks", "render": "cube", "textures": { "all": "oak_planks" },
       "hardness": 2.0, "harvestTool": "axe", "material": "wood", "flammability": 5
     },
     {
@@ -114,11 +114,20 @@
     },
     {
       "name": "coal_ore", "displayName": "Coal Seam", "render": "cube", "textures": { "all": "coal_ore" },
-      "hardness": 3.0, "harvestTool": "pickaxe", "harvestTier": 1, "material": "stone"
+      "hardness": 3.0, "harvestTool": "pickaxe", "harvestTier": 1, "material": "stone",
+      "drops": [ { "item": "coal", "count": 1 } ]
     },
     {
       "name": "copper_ore", "displayName": "Copper Ore", "render": "cube", "textures": { "all": "copper_ore" },
       "hardness": 3.0, "harvestTool": "pickaxe", "harvestTier": 2, "material": "stone"
+    },
+    {
+      "name": "birch_planks", "tags": ["planks"], "displayName": "Pale Birch Planks", "render": "cube", "textures": { "all": "birch_planks" },
+      "hardness": 2.0, "harvestTool": "axe", "material": "wood", "flammability": 5
+    },
+    {
+      "name": "pine_planks", "tags": ["planks"], "displayName": "Pine Planks", "render": "cube", "textures": { "all": "pine_planks" },
+      "hardness": 2.0, "harvestTool": "axe", "material": "wood", "flammability": 5
     }
   ]
 }

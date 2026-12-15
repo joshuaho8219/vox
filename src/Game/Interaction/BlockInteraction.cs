@@ -5,6 +5,7 @@ using PrimalFrontier.Game.Rendering;
 using PrimalFrontier.Game.World;
 using PrimalFrontier.Voxel.Blocks;
 using PrimalFrontier.Voxel.Gameplay;
+using PrimalFrontier.Voxel.Items;
 using PrimalFrontier.Voxel.Physics;
 using NVec3 = System.Numerics.Vector3;
 using Aabb = PrimalFrontier.Voxel.Physics.Aabb;
@@ -18,7 +19,6 @@ namespace PrimalFrontier.Game.Interaction;
 public partial class BlockInteraction : Node3D
 {
     public const float Reach = 5f;
-    public const float BreakTimePerHardness = 1.5f;
     public const float PlaceRepeat = 0.22f;
     public const float CreativeBreakRepeat = 0.2f;
     public const float SurvivalBreakDelay = 0.15f;
@@ -26,6 +26,8 @@ public partial class BlockInteraction : Node3D
     private WorldEditor _editor;
     private PlayerController _player;
     private PlayerInventory _inventory;
+    private ItemRegistry _items;
+    private ushort _breakTool = ushort.MaxValue;
     private BlockRegistry _reg;
     private BlockArt _art;
     private SelectionVisuals _visuals;
@@ -45,9 +47,20 @@ public partial class BlockInteraction : Node3D
     public event Action<ushort, Vector3I> BlockBroken;
     /// <summary>Raised after the player places a block (placed block id, position).</summary>
     public event Action<ushort, Vector3I> BlockPlaced;
+    /// <summary>Raised when the held tool wears out (its item id).</summary>
+    public event Action<ushort> ToolBroke;
+    /// <summary>Raised for every swing of the arm (break, place, and periodically while mining).</summary>
+    public event Action Swung;
 
-    public void Init(WorldEditor editor, PlayerController player, PlayerInventory inventory, BlockRegistry reg, BlockArt art, bool creative)
+    /// <summary>Receives harvested drops (stack, block position). Survival only.</summary>
+    public Action<ItemStack, Vector3I> DropSink { get; set; }
+
+    public bool IsBreaking => BreakProgress > 0f;
+    private float _swingTimer;
+
+    public void Init(WorldEditor editor, PlayerController player, PlayerInventory inventory, BlockRegistry reg, ItemRegistry items, BlockArt art, bool creative)
     {
+        _items = items;
         _editor = editor;
         _player = player;
         _inventory = inventory;
@@ -126,19 +139,26 @@ public partial class BlockInteraction : Node3D
         _visuals.ShowCrack(default, 0f);
     }
 
-    /// <summary>Seconds to break a block by hand in Survival; negative = unbreakable.</summary>
-    public float BreakTime(ushort id)
-    {
-        float hardness = _reg[id].Hardness;
-        return hardness < 0 ? -1f : hardness * BreakTimePerHardness;
-    }
+    /// <summary>Break time and drop rule for a block with the currently held item.</summary>
+    public HarvestRules.Result Harvest(ushort id) => HarvestRules.Evaluate(_reg[id], _inventory.SelectedItem);
+
+    /// <summary>Seconds to break a block with the held item in Survival; negative = unbreakable.</summary>
+    public float BreakTime(ushort id) => Harvest(id).Seconds;
 
     private void UpdateBreaking(Vector3I pos, ushort id, float dt)
     {
-        if (pos != _breakPos)
+        ushort tool = _inventory.SelectedStack.Item;
+        if (pos != _breakPos || tool != _breakTool)
         {
             _breakPos = pos;
+            _breakTool = tool;
             BreakProgress = 0f;
+        }
+        _swingTimer -= dt;
+        if (_swingTimer <= 0f)
+        {
+            _swingTimer = 0.3f;
+            Swung?.Invoke();
         }
         if (_breakCooldown > 0f) return;
         if (Creative)
@@ -161,37 +181,46 @@ public partial class BlockInteraction : Node3D
 
     private void Break(Vector3I pos, ushort id)
     {
+        var harvest = Harvest(id);
+        var tool = _inventory.SelectedItem;
         if (!_editor.SetBlock(pos.X, pos.Y, pos.Z, 0)) return;
         BlocksBroken++;
-        if (!Creative) GiveDrops(id);
+        Swung?.Invoke();
+        if (!Creative)
+        {
+            if (harvest.Drops) SpawnDrops(id, pos);
+            int wear = HarvestRules.WearFor(_reg[id], tool);
+            if (wear > 0 && _inventory.DamageSelected(wear)) ToolBroke?.Invoke(tool.Id);
+        }
         _visuals.Burst(new Vector3(pos.X + 0.5f, pos.Y + 0.5f, pos.Z + 0.5f), _art.ParticleColor(id),
             _reg.RenderOf[id] == BlockRenderType.Cross ? 10 : 28);
         ResetBreaking();
         BlockBroken?.Invoke(id, pos);
     }
 
-    /// <summary>Phase 2 drops go straight to the hotbar; non-block items (flint, sticks) arrive with the item system in Phase 3.</summary>
-    private void GiveDrops(ushort id)
+    /// <summary>Rolls the block's drop table and hands the stacks to <see cref="DropSink"/> (dropped item entities).</summary>
+    private void SpawnDrops(ushort id, Vector3I pos)
     {
         var def = _reg[id];
         if (def.DropsSelf)
         {
-            _inventory.Add(def.ItemBlock, 1);
+            ushort item = _items.ItemOfBlock(id);
+            if (item != 0) DropSink?.Invoke(new ItemStack(item, 1), pos);
             return;
         }
         foreach (var drop in def.Drops)
         {
             if (drop.Chance < 1f && GD.Randf() >= drop.Chance) continue;
-            if (!_reg.TryGet(drop.Item, out var item)) continue;
-            _inventory.Add(item.ItemBlock, drop.Count);
+            if (!_items.TryGet(drop.Item, out var item)) continue;
+            DropSink?.Invoke(new ItemStack(item.Id, drop.Count), pos);
         }
     }
 
     private bool TryPlace(VoxelHit hit)
     {
-        var stack = _inventory.SelectedStack;
-        if (stack.IsEmpty) return false;
-        ushort item = stack.Block;
+        var held = _inventory.SelectedItem;
+        if (held == null || !held.IsBlock) return false;
+        ushort item = held.Block;
 
         bool replaceTarget = _reg.ReplaceableOf[hit.Block] && hit.Block != item;
         int px = hit.X, py = hit.Y, pz = hit.Z;
@@ -219,25 +248,16 @@ public partial class BlockInteraction : Node3D
         if (!_editor.SetBlock(px, py, pz, place)) return false;
         _inventory.ConsumeSelected();
         BlocksPlaced++;
+        Swung?.Invoke();
         BlockPlaced?.Invoke(place, new Vector3I(px, py, pz));
         return true;
     }
 
     private void Pick(ushort id)
     {
-        ushort item = _reg[id].ItemBlock;
-        if (Creative)
-        {
-            _inventory.Pick(item);
-            return;
-        }
-        for (int i = 0; i < PlayerInventory.HotbarSize; i++)
-        {
-            if (_inventory[i].Block == item && !_inventory[i].IsEmpty)
-            {
-                _inventory.Selected = i;
-                return;
-            }
-        }
+        ushort item = _items.ItemOfBlock(id);
+        if (item == 0) return;
+        if (Creative) _inventory.Pick(item);
+        else _inventory.SelectIfInHotbar(item);
     }
 }

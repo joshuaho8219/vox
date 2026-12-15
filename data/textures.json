@@ -25,6 +25,8 @@
     "pine_log_top":   { "style": "log_top", "palette": ["#8a6a42", "#9a794d", "#aa8858", "#b99764"], "palette2": ["#3a2819", "#47311f"], "seed": 20 },
     "pine_leaves":    { "style": "needles", "palette": ["#16301f", "#1d3d27", "#254a30", "#2e5839", "#386642"], "seed": 21 },
     "oak_planks":     { "style": "planks", "palette": ["#7a5a34", "#8a673d", "#9a7447", "#a98252", "#b78f5d"], "seed": 22 },
+    "birch_planks":   { "style": "planks", "palette": ["#a8936a", "#b8a378", "#c6b286", "#d2bf94", "#ddcba2"], "seed": 31 },
+    "pine_planks":    { "style": "planks", "palette": ["#5a3e22", "#684829", "#765331", "#835e39", "#906943"], "seed": 32 },
     "water":          { "style": "water", "palette": ["#1f4f7a", "#265d8c", "#2d6b9c", "#3779ab"], "seed": 23 },
     "tall_grass":     { "style": "cross_grass", "palette": ["#3d5f2a", "#476d2f", "#527b35", "#5d873c", "#6a9446", "#7aa352"], "seed": 24 },
     "fern":           { "style": "fern", "palette": ["#2c5520", "#376628", "#427630", "#4f863a"], "seed": 25 },

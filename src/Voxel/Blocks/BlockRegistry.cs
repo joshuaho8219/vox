@@ -190,6 +190,13 @@ public sealed class BlockRegistry
         def.Material = Str(el, "material", "");
         def.TemperatureConductivity = Float(el, "temperatureConductivity", 0.5f);
         def.Placement = Str(el, "placement", "");
+        def.HasItem = Bool(el, "item", def.Render is not (BlockRenderType.None or BlockRenderType.Liquid));
+        if (el.TryGetProperty("tags", out var tags) && tags.ValueKind == JsonValueKind.Array)
+        {
+            var list = new List<string>();
+            foreach (var t in tags.EnumerateArray()) list.Add(t.GetString());
+            def.Tags = list;
+        }
 
         if (el.TryGetProperty("drops", out var drops))
         {

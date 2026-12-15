@@ -7,11 +7,13 @@
 │ Core/       GameRoot (app state), GameSettings, WorldStorage, InputSetup, GameContent │
 │ World/      WorldSession ─ ChunkStreamer ─ WorkerPool        ChunkRenderer (pooled)   │
 │             WorldEditor (all runtime edits, block updates, falling blocks)            │
+│             ItemEntityManager (dropped items: visuals, pickup, merge, despawn)        │
 │ Interaction/ BlockInteraction (target/break/place/pick), SelectionVisuals              │
-│ Player/     PlayerController (voxel AABB physics, flight), PlayerAvatar, IPlayerInput  │
+│ Player/     PlayerController (voxel AABB physics, flight), PlayerAvatar, HeldItem      │
 │ Rendering/  BlockMaterials (texture array + materials), BlockArt (icons, block meshes),│
 │             EnvironmentController (sky)                                               │
-│ UI/         MainMenu, SettingsPanel, PauseMenu, Hud, HotbarUi, DebugOverlay, Loading   │
+│ UI/         MainMenu, SettingsPanel, PauseMenu, Hud, HotbarUi, InventoryScreen,        │
+│             ItemSlotPainter, DebugOverlay, LoadingScreen                              │
 │ Testing/    AutoTest, MenuTest                                                         │
 └───────────────────────────────────────┬───────────────────────────────────────────────┘
                                         │ plain C# types only
@@ -24,7 +26,10 @@
 │ Physics/    VoxelPhysics (swept AABB), VoxelRaycast (DDA)                              │
 │ Textures/   TextureGenerator  ← data/textures.json                                     │
 │ Storage/    ColumnSerializer (name palette + RLE + Deflate), RegionStore (32×32 files) │
-│ Gameplay/   PlayerInventory, BlockUpdateQueue (gravity, support, water rules)          │
+│ Items/      ItemRegistry ← data/items.json, ItemStack + SlotOps, RecipeRegistry +      │
+│             CraftingGrid ← data/recipes.json, HarvestRules, InventoryPersistence       │
+│ Gameplay/   PlayerInventory (40 slots), ItemEntityPhysics, BlockUpdateQueue            │
+│ Textures/   ItemIconGenerator (procedural item icons)                                 │
 └────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -60,9 +65,23 @@ corner). Neighbour chunks get a *stamp* bump because their own version does not 
 current when both its version and stamp match the last uploaded mesh. Dirty chunks go to an urgent
 worker queue that runs before queued streaming jobs.
 
+## Items
+
+- Item ids are assigned at load: 0 = nothing, then one item per placeable non-variant block (same
+  name as the block; `ItemOfBlock` maps variants such as `oak_log[x]` to `oak_log`), then
+  `data/items.json`. Saves store item names.
+- `ItemStack` = item id + count + damage (tool wear). Worn stacks never merge.
+- `SlotOps.Click` implements every slot click; the inventory screen, crafting grid (and later chests)
+  share it, and it is unit tested without the engine.
+- `HarvestRules.Evaluate(block, heldItem)` gives break time and whether anything drops; the
+  interaction layer applies it, spawns drops through `ItemEntityManager` and wears the tool.
+- Dropped items use `ItemEntityPhysics` (core) for motion; the manager adds visuals, magnet pickup,
+  merging and despawn, and freezes entities whose column is not loaded.
+
 ## Persistence
 
-`user://worlds/<folder>/world.json` (metadata, player, hotbar by name) plus `regions/r.RX.RZ.pfr`.
+`user://worlds/<folder>/world.json` (metadata, player, 40-slot inventory and dropped items by item
+name) plus `regions/r.RX.RZ.pfr`.
 A region holds up to 32×32 columns; only columns the player edited are stored — everything else is
 regenerated from the seed. A column blob is `PFC1` + block-name palette + height/biome maps +
 per-chunk uniform id or run-length runs, Deflate-compressed. Region files are rewritten atomically
@@ -125,7 +144,7 @@ for terrain, so there is nothing to rebuild when chunks change.
 
 ## Configuration and content
 
-- `data/blocks.json`, `data/textures.json`: content (data-driven, moddable).
+- `data/blocks.json`, `data/textures.json`, `data/items.json`, `data/recipes.json`: content (data-driven, moddable).
 - `user://settings.json`: player settings. `user://worlds/<folder>/`: world.json + regions/.
 - `user://mods/textures/*.png`: texture overrides.
 
