@@ -61,9 +61,10 @@ public sealed class BlockRegistry
                 throw new InvalidOperationException($"Duplicate block name '{def.Name}'");
             if (_blocks.Count == 0 && def.Name != "air")
                 throw new InvalidOperationException("The first block in blocks.json must be 'air'.");
-            def.Id = (ushort)_blocks.Count;
-            _blocks.Add(def);
-            _byName[def.Name] = def;
+            Register(def);
+            def.ItemName = def.Name;
+            def.ItemBlock = def.Id;
+            if (def.Placement == "axis") AddAxisVariants(def);
         }
 
         foreach (var def in _blocks)
@@ -101,6 +102,60 @@ public sealed class BlockRegistry
         }
     }
 
+    private void Register(BlockDefinition def)
+    {
+        if (_blocks.Count >= ushort.MaxValue) throw new InvalidOperationException("Too many block types");
+        def.Id = (ushort)_blocks.Count;
+        _blocks.Add(def);
+        _byName[def.Name] = def;
+    }
+
+    /// <summary>
+    /// Pillar-like blocks (logs) get two generated variants lying along X and Z. Their side textures use
+    /// 90-degree rotated layers ("name@r90") so bark grain follows the log's axis.
+    /// </summary>
+    private void AddAxisVariants(BlockDefinition baseDef)
+    {
+        string top = baseDef.FaceTextures[(int)BlockFace.PosY];
+        string bottom = baseDef.FaceTextures[(int)BlockFace.NegY];
+        string side = baseDef.FaceTextures[(int)BlockFace.PosX];
+        string rotated = side + "@r90";
+
+        var x = baseDef.CloneAs(baseDef.Name + "[x]");
+        x.FaceTextures[(int)BlockFace.PosX] = top;
+        x.FaceTextures[(int)BlockFace.NegX] = bottom;
+        x.FaceTextures[(int)BlockFace.PosY] = rotated;
+        x.FaceTextures[(int)BlockFace.NegY] = rotated;
+        x.FaceTextures[(int)BlockFace.PosZ] = rotated;
+        x.FaceTextures[(int)BlockFace.NegZ] = rotated;
+        Register(x);
+
+        var z = baseDef.CloneAs(baseDef.Name + "[z]");
+        z.FaceTextures[(int)BlockFace.PosZ] = top;
+        z.FaceTextures[(int)BlockFace.NegZ] = bottom;
+        z.FaceTextures[(int)BlockFace.PosY] = side;
+        z.FaceTextures[(int)BlockFace.NegY] = side;
+        z.FaceTextures[(int)BlockFace.PosX] = rotated;
+        z.FaceTextures[(int)BlockFace.NegX] = rotated;
+        Register(z);
+
+        foreach (var v in new[] { x, z })
+        {
+            v.ItemName = baseDef.Name;
+            v.ItemBlock = baseDef.Id;
+        }
+        baseDef.AxisX = x.Id;
+        baseDef.AxisZ = z.Id;
+    }
+
+    /// <summary>The block to place for an item block when the player clicks a face with this normal axis (0=x,1=y,2=z).</summary>
+    public ushort OrientForPlacement(ushort itemBlock, int axis)
+    {
+        var def = _blocks[itemBlock];
+        if (def.Placement != "axis") return itemBlock;
+        return axis switch { 0 => def.AxisX, 2 => def.AxisZ, _ => itemBlock };
+    }
+
     private static BlockDefinition ParseBlock(JsonElement el)
     {
         var def = new BlockDefinition
@@ -130,6 +185,7 @@ public sealed class BlockRegistry
         def.LightEmission = (byte)Math.Clamp(Int(el, "lightEmission", 0), 0, 15);
         def.Flammability = Int(el, "flammability", 0);
         def.Gravity = Bool(el, "gravity", false);
+        def.NeedsSupport = Bool(el, "needsSupport", def.Render == BlockRenderType.Cross);
         def.CollisionShape = Str(el, "collision", def.Solid ? "full" : "none");
         def.Material = Str(el, "material", "");
         def.TemperatureConductivity = Float(el, "temperatureConductivity", 0.5f);
@@ -137,6 +193,7 @@ public sealed class BlockRegistry
 
         if (el.TryGetProperty("drops", out var drops))
         {
+            def.DropsSelf = false;
             var list = new List<BlockDrop>();
             foreach (var d in drops.EnumerateArray())
             {

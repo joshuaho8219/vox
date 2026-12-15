@@ -46,6 +46,7 @@ public sealed class ChunkMeshResult
 {
     public int CX, CY, CZ;
     public int Version;
+    public int Stamp;
     public readonly SurfaceArrays[] Surfaces = new SurfaceArrays[ChunkMesher.SurfaceCount];
 
     public bool IsEmpty

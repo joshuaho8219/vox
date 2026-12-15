@@ -5,8 +5,8 @@ Living document. Each phase must ship a playable build that keeps all previous f
 | Phase | Focus | Status |
 | --- | --- | --- |
 | 1 | Project setup, voxel engine, terrain, player movement | **Done (v0.1.0)** |
-| 2 | Block destruction & placement, hotbar, block outline, terrain saving (compressed region files) | Next |
-| 3 | Inventory, items, tools, resource drops | Planned |
+| 2 | Block destruction & placement, hotbar, block outline, terrain saving (compressed region files) | **Done (v0.2.0)** |
+| 3 | Inventory, items, tools, resource drops | Next |
 | 4 | Crafting, workstations, equipment | Planned |
 | 5 | Health, stamina, hunger, thirst, temperature | Planned |
 | 6 | Advanced world generation: full biome roster, rivers, caves, aquifers, structures groundwork | Planned |
@@ -25,18 +25,25 @@ Living document. Each phase must ship a playable build that keeps all previous f
 | 19 | Audio, animations, UI and visual polish | Planned |
 | 20 | Optimisation, testing, balancing, release builds | Planned |
 
-## Phase 2 plan (next)
+## Phase 2 outcome
+Delivered: targeting + outline, timed breaking with crack stages and particles, placement (face,
+replaceable blocks, never inside the player, held repeat, axis-aware logs), 10-slot hotbar with
+isometric icons, Survival/Creative modes (Creative: infinite blocks, instant break, flight, pick
+block), falling sand/gravel, plants that need support, bounded water infill, region-file persistence
+of edited columns (name palette, RLE, Deflate, atomic writes), hotbar/mode persistence.
 
-1. Block targeting: voxel raycast from the camera, thin outline mesh on the targeted block, 5-block reach.
-2. Breaking: hold left click, progress from hardness, crack overlay, particles; instant in creative.
-3. Placing: right click on the targeted face, refuse placement inside the player, continuous placement
-   while held, axis-aware placement for logs.
-4. Hotbar (10 slots, keys 1–0, wheel) with placeholder block stacks until Phase 3 inventory.
-5. Gravity blocks (sand, gravel) fall when unsupported.
-6. Persistence: region files (32×32 columns) with palette-compressed, deflate-compressed chunks and a
-   block-name palette; only modified chunks are written; autosave + save on quit.
-7. Palette-compressed in-memory chunk storage to cut the ~210 KB/column cost.
-8. Tests: edit → re-mesh only affected chunks, save/load round-trip, backwards-compatible format header.
+Moved out of Phase 2:
+- **Palette-compressed in-memory chunks** (cut the ~210 KB/column cost) → Phase 6, where caves make
+  underground chunks non-uniform and memory matters most. The on-disk format is already palette based.
+- Dropped item entities in the world (drops go straight to the hotbar) → Phase 3 with the item system.
+
+## Phase 3 plan (next)
+1. Item registry (`data/items.json`): block items, materials (flint, sticks, plant fiber), tools.
+2. Full inventory screen (E): 36 slots + hotbar, drag and drop, split stacks, shift-click.
+3. Dropped item entities with pickup, merging and despawn; drops from blocks with chances.
+4. Tools with tiers and durability; harvest-tool rules from `harvestTool`/`harvestTier`; break speed
+   multipliers; correct drops only with the right tool.
+5. Persist the full inventory and dropped items; unit tests for stacking, tools and drop tables.
 
 ## Technical debt to schedule
 - Distance-based LOD meshes for far chunks (Phase 7 or 20).

@@ -14,13 +14,14 @@ Default bindings (registered in `src/Game/Core/InputSetup.cs`).
 | F1 | Hide / show HUD | Phase 1 |
 | F2 | Screenshot (saved to `user://screenshots/`) | Phase 1 |
 | Escape | Pause menu / back | Phase 1 |
-| Left Click | Break block | Phase 2 (bound, no effect yet) |
-| Right Click | Place block | Phase 2 (bound, no effect yet) |
-| Middle Click | Pick block (creative) | Phase 2 (bound) |
+| Left Click (hold) | Break the targeted block (Survival: takes hardness × 1.5 s; Creative: instant) | Phase 2 |
+| Right Click (hold) | Place the selected hotbar block (repeats while held) | Phase 2 |
+| Middle Click | Pick block: Creative puts the targeted block in the hotbar; Survival selects it if you carry it | Phase 2 |
+| 1–0 | Select hotbar slot | Phase 2 |
+| Mouse Wheel | Cycle hotbar | Phase 2 |
+| Space, Space (Creative) | Double-tap to start/stop flying; while flying Space rises, Ctrl descends, Shift flies faster; touching the ground ends flight | Phase 2 |
 | E | Inventory | Phase 3 (bound) |
 | F | Interact | Phase 3 (bound) |
-| 1–0 | Hotbar slot | Phase 2 (bound) |
-| Mouse Wheel | Cycle hotbar | Phase 2 (bound) |
 
 Clicking inside the window recaptures the mouse if it was released (e.g. after Alt+Tab).
 Losing window focus pauses the game.

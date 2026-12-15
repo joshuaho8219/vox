@@ -58,6 +58,7 @@ public partial class GameRoot : Node
             string seed = _args.TryGetValue("seed", out var s) ? s : "primal";
             var info = MainMenu.CreateWorldInfo("autotest", seed);
             info.Folder = "_autotest";
+            WorldStorage.Delete(info); // start from unmodified terrain every run
             StartWorld(info);
             harness.Attach(Session);
         }

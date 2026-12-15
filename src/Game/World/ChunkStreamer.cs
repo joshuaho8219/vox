@@ -7,6 +7,7 @@ using Godot;
 using PrimalFrontier.Voxel.Blocks;
 using PrimalFrontier.Voxel.Generation;
 using PrimalFrontier.Voxel.Meshing;
+using PrimalFrontier.Voxel.Storage;
 using PrimalFrontier.Voxel.World;
 using static PrimalFrontier.Voxel.VoxelConstants;
 
@@ -24,6 +25,9 @@ public sealed class ChunkStreamer : IDisposable
     {
         public ChunkColumn Data;
         public readonly int[] MeshedVersion = new int[ChunksPerColumn];
+        /// <summary>Bumped when a neighbouring edit changes this chunk's padded border (its own version does not change).</summary>
+        public readonly int[] Stamp = new int[ChunksPerColumn];
+        public readonly int[] MeshedStamp = new int[ChunksPerColumn];
         public readonly bool[] MeshInFlight = new bool[ChunksPerColumn];
         public bool NeedsMesh = true;
 
@@ -44,6 +48,9 @@ public sealed class ChunkStreamer : IDisposable
     private readonly ConcurrentQueue<ChunkColumn> _genResults = new();
     private readonly ConcurrentQueue<ChunkMeshResult> _meshResults = new();
     private readonly ThreadLocal<ChunkMesher> _meshers;
+    private readonly RegionStore _store;
+    private readonly HashSet<(long Key, int CY)> _urgent = new();
+    private readonly List<(long Key, int CY)> _urgentScratch = new();
 
     private (int X, int Z)[] _order = Array.Empty<(int, int)>();
     private int _orderRadius = -1;
@@ -69,8 +76,15 @@ public sealed class ChunkStreamer : IDisposable
 
     public VoxelWorldData World => _world;
 
-    public ChunkStreamer(VoxelWorldData world, WorldGenerator generator, ChunkRenderer renderer, int threads)
+    public RegionStore Store => _store;
+    public long ColumnsLoadedFromSave => Interlocked.Read(ref _columnsFromSave);
+    public long ColumnsSaved { get; private set; }
+    private long _columnsFromSave;
+
+    /// <param name="store">Saved modified columns; null for a world that is never persisted.</param>
+    public ChunkStreamer(VoxelWorldData world, WorldGenerator generator, ChunkRenderer renderer, int threads, RegionStore store = null)
     {
+        _store = store;
         _world = world;
         _generator = generator;
         _registry = generator.Registry;
@@ -134,6 +148,7 @@ public sealed class ChunkStreamer : IDisposable
         }
 
         DrainGenerated();
+        DispatchUrgent();
         DispatchGeneration();
         DispatchMeshing();
         UploadMeshes();
@@ -191,7 +206,9 @@ public sealed class ChunkStreamer : IDisposable
             _pool.Enqueue(() =>
             {
                 long t0 = Stopwatch.GetTimestamp();
-                var col = _generator.GenerateColumn(cx, cz);
+                var col = _store?.TryLoadColumn(cx, cz);
+                if (col != null) Interlocked.Increment(ref _columnsFromSave);
+                else col = _generator.GenerateColumn(cx, cz);
                 Interlocked.Add(ref _genTicks, Stopwatch.GetTimestamp() - t0);
                 Interlocked.Increment(ref _genCount);
                 _genResults.Enqueue(col);
@@ -218,10 +235,12 @@ public sealed class ChunkStreamer : IDisposable
             for (int cy = 0; cy <= Math.Min(data.TopChunk + 1, ChunksPerColumn - 1); cy++)
             {
                 var chunk = data.Chunks[cy];
-                if (st.MeshInFlight[cy] || st.MeshedVersion[cy] == chunk.Version) continue;
+                if (st.MeshInFlight[cy] || IsCurrent(st, cy)) continue;
                 if (!ChunkMesher.MightHaveFaces(_hoodScratch, cy, _registry))
                 {
+                    if (st.MeshedVersion[cy] >= 0) _renderer.Apply(new ChunkMeshResult { CX = cx, CY = cy, CZ = cz }); // edited to empty
                     st.MeshedVersion[cy] = chunk.Version;
+                    st.MeshedStamp[cy] = st.Stamp[cy];
                     continue;
                 }
                 if (_meshInFlight >= MaxMeshInFlight)
@@ -229,15 +248,57 @@ public sealed class ChunkStreamer : IDisposable
                     allDispatched = false;
                     break;
                 }
-                var hood = (ChunkColumn[])_hoodScratch.Clone();
-                int version = chunk.Version;
-                int ccy = cy;
-                st.MeshInFlight[cy] = true;
-                _meshInFlight++;
-                _pool.Enqueue(() => MeshJob(hood, ccy, version));
+                Dispatch(st, cy, urgent: false);
             }
             if (allDispatched) st.NeedsMesh = false;
             if (_meshInFlight >= MaxMeshInFlight) return;
+        }
+    }
+
+    private static bool IsCurrent(ColumnState st, int cy) =>
+        st.MeshedVersion[cy] == st.Data.Chunks[cy].Version && st.MeshedStamp[cy] == st.Stamp[cy];
+
+    private void Dispatch(ColumnState st, int cy, bool urgent)
+    {
+        var hood = (ChunkColumn[])_hoodScratch.Clone();
+        int version = st.Data.Chunks[cy].Version;
+        int stamp = st.Stamp[cy];
+        st.MeshInFlight[cy] = true;
+        _meshInFlight++;
+        if (urgent) _pool.EnqueueUrgent(() => MeshJob(hood, cy, version, stamp));
+        else _pool.Enqueue(() => MeshJob(hood, cy, version, stamp));
+    }
+
+    /// <summary>Edited chunks are meshed ahead of streaming work so block changes appear within a frame or two.</summary>
+    private void DispatchUrgent()
+    {
+        if (_urgent.Count == 0) return;
+        _urgentScratch.Clear();
+        _urgentScratch.AddRange(_urgent);
+        foreach (var item in _urgentScratch)
+        {
+            var (key, cy) = item;
+            if (!_states.TryGetValue(key, out var st))
+            {
+                _urgent.Remove(item);
+                continue;
+            }
+            if (st.MeshInFlight[cy]) continue; // retried when the running job returns
+            _urgent.Remove(item);
+            if (IsCurrent(st, cy)) continue;
+            if (!GatherNeighborhood(st.Data.CX, st.Data.CZ, _hoodScratch))
+            {
+                st.NeedsMesh = true;
+                continue;
+            }
+            if (!ChunkMesher.MightHaveFaces(_hoodScratch, cy, _registry))
+            {
+                _renderer.Apply(new ChunkMeshResult { CX = st.Data.CX, CY = cy, CZ = st.Data.CZ });
+                st.MeshedVersion[cy] = st.Data.Chunks[cy].Version;
+                st.MeshedStamp[cy] = st.Stamp[cy];
+                continue;
+            }
+            Dispatch(st, cy, urgent: true);
         }
     }
 
@@ -252,14 +313,14 @@ public sealed class ChunkStreamer : IDisposable
         return true;
     }
 
-    private void MeshJob(ChunkColumn[] hood, int cy, int version)
+    private void MeshJob(ChunkColumn[] hood, int cy, int version, int stamp)
     {
         long t0 = Stopwatch.GetTimestamp();
         var mesher = _meshers.Value;
         var center = hood[4];
         mesher.LoadNeighborhood(hood, cy);
         mesher.Build(center.CX * ChunkSize, cy * ChunkSize, center.CZ * ChunkSize);
-        var result = new ChunkMeshResult { CX = center.CX, CY = cy, CZ = center.CZ, Version = version };
+        var result = new ChunkMeshResult { CX = center.CX, CY = cy, CZ = center.CZ, Version = version, Stamp = stamp };
         for (int s = 0; s < ChunkMesher.SurfaceCount; s++)
             result.Surfaces[s] = SurfaceArrays.From(mesher.GetSurface((MeshSurface)s));
         Interlocked.Add(ref _meshTicks, Stopwatch.GetTimestamp() - t0);
@@ -278,13 +339,13 @@ public sealed class ChunkStreamer : IDisposable
             if (!_states.TryGetValue(ColumnKey(result.CX, result.CZ), out var st)) continue; // unloaded meanwhile
             st.MeshInFlight[result.CY] = false;
             var chunk = st.Data.Chunks[result.CY];
-            if (chunk.Version != result.Version)
-            {
-                st.NeedsMesh = true; // edited while meshing: rebuild
-                continue;
-            }
+            // A result built from data edited meanwhile is still shown (it is newer than what is on
+            // screen) but the chunk is queued again right away.
             _renderer.Apply(result);
             st.MeshedVersion[result.CY] = result.Version;
+            st.MeshedStamp[result.CY] = result.Stamp;
+            if (chunk.Version != result.Version || st.Stamp[result.CY] != result.Stamp)
+                _urgent.Add((ColumnKey(result.CX, result.CZ), result.CY));
             ChunksMeshed++;
             uploaded++;
             if (Stopwatch.GetTimestamp() - start > budget && uploaded > 0) break;
@@ -302,6 +363,7 @@ public sealed class ChunkStreamer : IDisposable
         foreach (long key in remove)
         {
             var st = _states[key];
+            SaveIfEdited(st.Data);
             _states.Remove(key);
             _world.Remove(st.Data.CX, st.Data.CZ);
             _renderer.RemoveColumn(st.Data.CX, st.Data.CZ);
@@ -310,30 +372,66 @@ public sealed class ChunkStreamer : IDisposable
         // fog hides them. Columns re-entering the radius are re-meshed only if they lost their mesh.
     }
 
-    /// <summary>Marks the chunk containing a world position (and any neighbours touching it) for re-meshing.</summary>
+    /// <summary>
+    /// Marks every chunk whose padded meshing volume contains the block (up to 8 chunks at a corner:
+    /// faces, ambient occlusion and plant culling read one block beyond the chunk) for urgent re-meshing.
+    /// </summary>
     public void MarkDirty(int wx, int wy, int wz)
     {
-        int cx = wx >> ChunkShift, cz = wz >> ChunkShift;
-        int lx = wx & ChunkMask, lz = wz & ChunkMask, ly = wy & ChunkMask;
-        void Mark(int x, int z, int cy, bool forceNeighbour)
+        int ccx = wx >> ChunkShift, ccz = wz >> ChunkShift, ccy = wy >> ChunkShift;
+        int lx = wx & ChunkMask, ly = wy & ChunkMask, lz = wz & ChunkMask;
+        for (int dz = -1; dz <= 1; dz++)
         {
-            if (!_states.TryGetValue(ColumnKey(x, z), out var st)) return;
-            if (forceNeighbour && cy >= 0 && cy < ChunksPerColumn) st.MeshedVersion[cy] = -1;
-            st.NeedsMesh = true;
+            if ((dz == -1 && lz != 0) || (dz == 1 && lz != ChunkMask)) continue;
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                if ((dx == -1 && lx != 0) || (dx == 1 && lx != ChunkMask)) continue;
+                if (!_states.TryGetValue(ColumnKey(ccx + dx, ccz + dz), out var st)) continue;
+                for (int dy = -1; dy <= 1; dy++)
+                {
+                    if ((dy == -1 && ly != 0) || (dy == 1 && ly != ChunkMask)) continue;
+                    int cy = ccy + dy;
+                    if (cy < 0 || cy >= ChunksPerColumn) continue;
+                    if (dx != 0 || dy != 0 || dz != 0) st.Stamp[cy]++;
+                    _urgent.Add((ColumnKey(ccx + dx, ccz + dz), cy));
+                }
+            }
         }
-        int ccy = wy >> ChunkShift;
-        Mark(cx, cz, ccy, false);
-        if (lx == 0) Mark(cx - 1, cz, ccy, true);
-        if (lx == ChunkMask) Mark(cx + 1, cz, ccy, true);
-        if (lz == 0) Mark(cx, cz - 1, ccy, true);
-        if (lz == ChunkMask) Mark(cx, cz + 1, ccy, true);
-        if (ly == 0) Mark(cx, cz, ccy - 1, true);
-        if (ly == ChunkMask) Mark(cx, cz, ccy + 1, true);
+    }
+
+    /// <summary>Number of loaded columns with edits not yet written to the save.</summary>
+    public int UnsavedColumns
+    {
+        get
+        {
+            int n = 0;
+            foreach (var st in _states.Values) if (st.Data.HasUnsavedEdits) n++;
+            return n;
+        }
+    }
+
+    public int UrgentChunks => _urgent.Count;
+
+    private void SaveIfEdited(ChunkColumn col)
+    {
+        if (_store == null || !col.HasUnsavedEdits) return;
+        _store.SaveColumn(col);
+        col.SavedEdits = col.Edits;
+        ColumnsSaved++;
+    }
+
+    /// <summary>Encodes every edited loaded column into the store and writes the region files (main thread).</summary>
+    public void SaveAll()
+    {
+        if (_store == null) return;
+        foreach (var st in _states.Values) SaveIfEdited(st.Data);
+        _store.Flush();
     }
 
     public void Dispose()
     {
         _pool.Dispose();
+        _store?.Flush(); // columns saved on unload since the last SaveAll
         _meshers.Dispose();
     }
 }

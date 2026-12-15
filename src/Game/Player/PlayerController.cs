@@ -38,6 +38,10 @@ public partial class PlayerController : Node3D
     public const float TerminalVelocity = 56f;
     public const float CoyoteTime = 0.12f;
     public const float JumpBufferTime = 0.15f;
+    public const float FlySpeed = 10.9f;
+    public const float FlySprintSpeed = 21.6f;
+    public const float FlyVerticalSpeed = 7.5f;
+    public const float DoubleTapWindow = 0.3f;
 
     public IPlayerInput InputSource { get; set; }
     public GameSettings Settings { get; set; }
@@ -55,6 +59,22 @@ public partial class PlayerController : Node3D
     public CameraMode CameraMode { get; private set; } = CameraMode.FirstPerson;
     public float DistanceTravelled { get; private set; }
     public float LastLandingSpeed { get; private set; }
+
+    /// <summary>Creative: double-tapping jump toggles flight.</summary>
+    public bool CanFly
+    {
+        get => _canFly;
+        set
+        {
+            _canFly = value;
+            if (!value) Flying = false;
+        }
+    }
+
+    public bool Flying { get; set; }
+    private bool _canFly;
+    private double _clock;
+    private double _lastJumpTap = -10;
 
     public Camera3D Camera => _camera;
     public NVec3 EyePosition => Feet + new NVec3(0, _eyeHeight, 0);
@@ -130,6 +150,7 @@ public partial class PlayerController : Node3D
     {
         if (_physics == null || InputSource == null) return;
         float dt = Math.Min((float)delta, 0.1f);
+        _clock += dt;
 
         var look = InputSource.ConsumeLook();
         Yaw = Mathf.Wrap(Yaw + look.X, -180f, 180f);
@@ -161,6 +182,22 @@ public partial class PlayerController : Node3D
         var input = InputSource;
         var move = input.Move;
         if (move.LengthSquared() > 1f) move = move.Normalized();
+
+        if (firstSubstep && input.JumpPressed && CanFly)
+        {
+            if (_clock - _lastJumpTap < DoubleTapWindow)
+            {
+                Flying = !Flying;
+                _lastJumpTap = -10;
+                Velocity = new NVec3(Velocity.X, 0, Velocity.Z);
+            }
+            else _lastJumpTap = _clock;
+        }
+        if (Flying)
+        {
+            FlyStep(h, move);
+            return;
+        }
 
         // Crouch: entering is immediate, standing up requires headroom.
         if (input.Crouch) Crouching = true;
@@ -242,6 +279,40 @@ public partial class PlayerController : Node3D
         // Climb out of water onto a ledge.
         if (InWater && input.JumpHeld && (flags & (CollisionFlags.X | CollisionFlags.Z)) != 0) v.Y = 5.5f;
 
+        Velocity = v;
+        DistanceTravelled += new Vector2(applied.X, applied.Z).Length();
+    }
+
+    private void FlyStep(float h, Vector2 move)
+    {
+        var input = InputSource;
+        Crouching = false;
+        InWater = IsLiquidAt(Feet.X, Feet.Y + 0.4f, Feet.Z);
+        HeadInWater = IsLiquidAt(Feet.X, Feet.Y + _eyeHeight, Feet.Z);
+        Sprinting = input.Sprint && move.Y > 0.1f;
+        float yawRad = Mathf.DegToRad(Yaw);
+        var forward = new NVec3(-MathF.Sin(yawRad), 0, -MathF.Cos(yawRad));
+        var right = new NVec3(MathF.Cos(yawRad), 0, -MathF.Sin(yawRad));
+        var target = (forward * move.Y + right * move.X) * (Sprinting ? FlySprintSpeed : FlySpeed);
+        target.Y = (input.JumpHeld ? FlyVerticalSpeed : 0f) - (input.Crouch ? FlyVerticalSpeed : 0f);
+        var v = Velocity;
+        float accel = 40f * h;
+        v.X = MoveToward(v.X, target.X, accel);
+        v.Y = MoveToward(v.Y, target.Y, accel);
+        v.Z = MoveToward(v.Z, target.Z, accel);
+
+        var box = Box;
+        var applied = _physics.Move(ref box, v * h, out var flags);
+        Feet = new NVec3((box.Min.X + box.Max.X) * 0.5f, box.Min.Y, (box.Min.Z + box.Max.Z) * 0.5f);
+        if ((flags & CollisionFlags.X) != 0) v.X = 0;
+        if ((flags & CollisionFlags.Z) != 0) v.Z = 0;
+        if ((flags & CollisionFlags.Ceiling) != 0) v.Y = 0;
+        OnGround = (flags & CollisionFlags.Ground) != 0;
+        if (OnGround)
+        {
+            Flying = false; // touching down ends flight
+            v.Y = 0;
+        }
         Velocity = v;
         DistanceTravelled += new Vector2(applied.X, applied.Z).Length();
     }

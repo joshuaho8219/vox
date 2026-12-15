@@ -12,6 +12,12 @@ public interface IPlayerInput
     bool JumpPressed { get; }
     bool Sprint { get; }
     bool Crouch { get; }
+    /// <summary>Break / attack button held.</summary>
+    bool AttackHeld { get; }
+    /// <summary>Place / use button held (placement repeats while held).</summary>
+    bool UseHeld { get; }
+    /// <summary>Pick-block pressed this frame.</summary>
+    bool PickPressed { get; }
     /// <summary>Mouse-look delta in degrees since the last frame (x = yaw, y = pitch).</summary>
     Vector2 ConsumeLook();
     void EndFrame();
@@ -33,6 +39,10 @@ public sealed class KeyboardMouseInput : IPlayerInput
     public bool JumpPressed => Enabled && Input.IsActionJustPressed(InputSetup.Jump);
     public bool Sprint => Enabled && Input.IsActionPressed(InputSetup.Sprint);
     public bool Crouch => Enabled && Input.IsActionPressed(InputSetup.Crouch);
+    private bool Captured => Input.MouseMode == Input.MouseModeEnum.Captured;
+    public bool AttackHeld => Enabled && Captured && Input.IsActionPressed(InputSetup.Attack);
+    public bool UseHeld => Enabled && Captured && Input.IsActionPressed(InputSetup.UseItem);
+    public bool PickPressed => Enabled && Captured && Input.IsActionJustPressed(InputSetup.PickBlock);
 
     public void HandleMouseMotion(InputEventMouseMotion motion)
     {
@@ -63,6 +73,9 @@ public sealed class ScriptedInput : IPlayerInput
     public bool Sprint { get; set; }
     public bool Crouch { get; set; }
     public Vector2 Look { get; set; }
+    public bool AttackHeld { get; set; }
+    public bool UseHeld { get; set; }
+    public bool PickPressed { get; set; }
 
     public Vector2 ConsumeLook()
     {
@@ -71,5 +84,9 @@ public sealed class ScriptedInput : IPlayerInput
         return l;
     }
 
-    public void EndFrame() => JumpPressed = false;
+    public void EndFrame()
+    {
+        JumpPressed = false;
+        PickPressed = false;
+    }
 }

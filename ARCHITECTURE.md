@@ -6,9 +6,12 @@
 ┌──────────────────────────── src/Game (Godot, main thread) ─────────────────────────────┐
 │ Core/       GameRoot (app state), GameSettings, WorldStorage, InputSetup, GameContent │
 │ World/      WorldSession ─ ChunkStreamer ─ WorkerPool        ChunkRenderer (pooled)   │
-│ Player/     PlayerController (voxel AABB physics), PlayerAvatar, IPlayerInput          │
-│ Rendering/  BlockMaterials (texture array + materials), EnvironmentController (sky)   │
-│ UI/         MainMenu, SettingsPanel, PauseMenu, Hud, DebugOverlay, LoadingScreen       │
+│             WorldEditor (all runtime edits, block updates, falling blocks)            │
+│ Interaction/ BlockInteraction (target/break/place/pick), SelectionVisuals              │
+│ Player/     PlayerController (voxel AABB physics, flight), PlayerAvatar, IPlayerInput  │
+│ Rendering/  BlockMaterials (texture array + materials), BlockArt (icons, block meshes),│
+│             EnvironmentController (sky)                                               │
+│ UI/         MainMenu, SettingsPanel, PauseMenu, Hud, HotbarUi, DebugOverlay, Loading   │
 │ Testing/    AutoTest, MenuTest                                                         │
 └───────────────────────────────────────┬───────────────────────────────────────────────┘
                                         │ plain C# types only
@@ -20,6 +23,8 @@
 │ Meshing/    ChunkMesher (greedy + AO), MeshBuffers                                     │
 │ Physics/    VoxelPhysics (swept AABB), VoxelRaycast (DDA)                              │
 │ Textures/   TextureGenerator  ← data/textures.json                                     │
+│ Storage/    ColumnSerializer (name palette + RLE + Deflate), RegionStore (32×32 files) │
+│ Gameplay/   PlayerInventory, BlockUpdateQueue (gravity, support, water rules)          │
 └────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -29,13 +34,41 @@ from rendering (meshes, materials) and from presentation (UI).
 
 ## World data
 
-- Block = `ushort` id. Ids are assigned from `blocks.json` order at load; air is always 0. Saves
-  (Phase 2) will store a name palette per region so reordering content never corrupts worlds.
+- Block = `ushort` id. Ids are assigned from `blocks.json` order at load; air is always 0. Blocks with
+  `"placement": "axis"` get generated `name[x]` / `name[z]` variants (rotated textures) that drop and
+  are picked as the base item (`ItemBlock`). Saves store block names, never ids.
 - `ChunkData`: 32³ blocks, index `x | z<<5 | y<<10`. Uniform chunks (all air / all stone) keep only a
   single id. `Version` increments on edits.
 - `ChunkColumn`: 16 chunks (512 blocks) + heightmap + biome map. Columns are the unit of generation,
   loading and unloading.
 - `VoxelWorldData`: dictionary of loaded columns; owned and mutated by the main thread only.
+  `SetBlock` keeps the height map and top chunk current and counts edits per column
+  (`Edits` / `SavedEdits` decide what must be saved).
+
+## Editing and block updates
+
+```
+BlockInteraction (raycast, break/place) ─► WorldEditor.SetBlock ─► VoxelWorldData.SetBlock
+                                                   ├─► ChunkStreamer.MarkDirty (urgent re-mesh)
+                                                   └─► BlockUpdateQueue.ScheduleAround
+WorldEditor._Process ─► BlockUpdateQueue.Process (≤ 384 per frame) ─► gravity / support / water
+                     └─► falling-block entities (mesh from BlockArt) ─► land via SetBlock
+```
+
+`MarkDirty` marks every chunk whose padded 34³ meshing volume contains the edited block (up to 8 at a
+corner). Neighbour chunks get a *stamp* bump because their own version does not change; a chunk is
+current when both its version and stamp match the last uploaded mesh. Dirty chunks go to an urgent
+worker queue that runs before queued streaming jobs.
+
+## Persistence
+
+`user://worlds/<folder>/world.json` (metadata, player, hotbar by name) plus `regions/r.RX.RZ.pfr`.
+A region holds up to 32×32 columns; only columns the player edited are stored — everything else is
+regenerated from the seed. A column blob is `PFC1` + block-name palette + height/biome maps +
+per-chunk uniform id or run-length runs, Deflate-compressed. Region files are rewritten atomically
+(temp file + rename) from an in-memory cache. Generation jobs ask the store first, so saved columns
+load on worker threads. Columns are encoded when unloaded and on save (autosave every 60 s,
+Save & Quit, window close); unknown block names load as air and corrupt regions regenerate with a warning.
 
 ## Generation (deterministic)
 
@@ -61,7 +94,7 @@ player moves ─► ChunkStreamer.Update (main thread, every frame)
   Only a bounded number of jobs is queued, so re-prioritisation is instant when the player turns.
 - Meshing reads a padded 34³ copy built from the 3×3 column neighbourhood, so faces and AO are correct
   across chunk borders. Results carry the chunk version; stale results are discarded and rebuilt.
-  Edits (Phase 2) call `MarkDirty`, which rebuilds only the touched chunk and border neighbours.
+  Edits call `MarkDirty` (see *Editing*); stale results are still shown and immediately rebuilt.
 - Workers convert mesh buffers into engine arrays; the main thread only creates the `ArrayMesh`.
 - Generation radius = render distance + 1 (neighbour data for meshing); simulation/collision needs
   only loaded data, rendering needs meshes — the two distances are independent.
@@ -93,7 +126,7 @@ for terrain, so there is nothing to rebuild when chunks change.
 ## Configuration and content
 
 - `data/blocks.json`, `data/textures.json`: content (data-driven, moddable).
-- `user://settings.json`: player settings. `user://worlds/<folder>/world.json`: world metadata.
+- `user://settings.json`: player settings. `user://worlds/<folder>/`: world.json + regions/.
 - `user://mods/textures/*.png`: texture overrides.
 
 ## Multiplayer readiness

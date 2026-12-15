@@ -2,6 +2,7 @@
 // Usage: dotnet run -c Release --project tools/Benchmark [radius]
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -59,3 +60,20 @@ Console.WriteLine($"Columns: {coords.Length} ({2 * radius + 1}x{2 * radius + 1})
 Console.WriteLine($"Generation: {singleGen:0.00} ms/column single-threaded; {parGen:0} ms for all in parallel ({parGen / coords.Length:0.00} ms/column effective)");
 Console.WriteLine($"Meshing: {meshed} chunks in {meshMs:0} ms single-threaded = {meshMs / Math.Max(1, meshed):0.00} ms/chunk ({skipped} skipped as faceless), {verts / Math.Max(1, meshed)} verts/chunk avg");
 Console.WriteLine($"Voxel memory: {memory / 1048576.0:0.0} MB total, {memory / coords.Length / 1024.0:0} KB/column, {arrays / (double)Math.Max(1, coords.Length - 8 * radius):0.00} array chunks/column");
+
+// Save format: encode/decode cost and size of generated columns (worst case: every column edited).
+var sample = columns.Values.Take(64).ToArray();
+sw.Restart();
+long bytes = 0;
+var blobs = new List<byte[]>();
+foreach (var c in sample)
+{
+    var b = PrimalFrontier.Voxel.Storage.ColumnSerializer.Serialize(c, reg);
+    bytes += b.Length;
+    blobs.Add(b);
+}
+double serMs = sw.Elapsed.TotalMilliseconds / sample.Length;
+sw.Restart();
+foreach (var b in blobs) PrimalFrontier.Voxel.Storage.ColumnSerializer.Deserialize(b, reg);
+double deMs = sw.Elapsed.TotalMilliseconds / sample.Length;
+Console.WriteLine($"Save format: {serMs:0.00} ms encode, {deMs:0.00} ms decode per column, {bytes / sample.Length / 1024.0:0.0} KB/column on disk");

@@ -12,6 +12,10 @@ namespace PrimalFrontier.Game.Rendering;
 public sealed class BlockMaterials
 {
     public Texture2DArray TextureArray { get; }
+
+    /// <summary>RGBA8 pixels of each block texture (after mod overrides), for icons and particle colours.</summary>
+    public System.Collections.Generic.Dictionary<string, byte[]> Pixels { get; } = new();
+    public int TextureSize { get; private set; }
     public ShaderMaterial Opaque { get; }
     public ShaderMaterial Leaves { get; }
     public ShaderMaterial Plants { get; }
@@ -48,11 +52,12 @@ public sealed class BlockMaterials
         return mat;
     }
 
-    private static Texture2DArray BuildTextureArray()
+    private Texture2DArray BuildTextureArray()
     {
         var reg = GameContent.Blocks;
         var gen = GameContent.Textures;
         var images = new Array<Image>();
+        TextureSize = gen.Size;
         foreach (string name in reg.TextureNames)
         {
             Image img = TryLoadOverride(name, gen.Size);
@@ -61,6 +66,7 @@ public sealed class BlockMaterials
                 byte[] rgba = gen.Generate(name);
                 img = Image.CreateFromData(gen.Size, gen.Size, false, Image.Format.Rgba8, rgba);
             }
+            Pixels[name] = img.GetData();
             img.GenerateMipmaps();
             images.Add(img);
         }

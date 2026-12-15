@@ -38,6 +38,30 @@ public sealed class WorkerPool : IDisposable
 
     public void Enqueue(Action job) => _queue.Add(job);
 
+    private readonly ConcurrentQueue<Action> _urgent = new();
+
+    /// <summary>
+    /// Runs a job ahead of everything already queued (used to re-mesh chunks the player just edited).
+    /// A no-op wake-up item is added so an idle worker picks it up immediately.
+    /// </summary>
+    public void EnqueueUrgent(Action job)
+    {
+        _urgent.Enqueue(job);
+        _queue.Add(static () => { });
+    }
+
+    private static void RunJob(Action job)
+    {
+        try
+        {
+            job();
+        }
+        catch (Exception e)
+        {
+            GD.PushError($"[Worker] Job failed: {e}");
+        }
+    }
+
     private void Run()
     {
         try
@@ -45,18 +69,9 @@ public sealed class WorkerPool : IDisposable
             foreach (var job in _queue.GetConsumingEnumerable())
             {
                 Interlocked.Increment(ref _busy);
-                try
-                {
-                    job();
-                }
-                catch (Exception e)
-                {
-                    GD.PushError($"[Worker] Job failed: {e}");
-                }
-                finally
-                {
-                    Interlocked.Decrement(ref _busy);
-                }
+                while (_urgent.TryDequeue(out var urgent)) RunJob(urgent);
+                RunJob(job);
+                Interlocked.Decrement(ref _busy);
             }
         }
         catch (ObjectDisposedException)

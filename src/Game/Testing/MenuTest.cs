@@ -9,8 +9,9 @@ namespace PrimalFrontier.Game.Testing;
 
 /// <summary>
 /// Automated UI walkthrough (run with "-- --menutest"). Presses the real buttons by label:
-/// title -> Play -> Create New World -> Create World -> (in game) pause -> Settings -> Done ->
-/// Save &amp; Quit to Title -> verifies the world is listed -> deletes it -> quits.
+/// title -> Play -> Create New World (Creative) -> Create World -> (in game) hotbar key, block edit,
+/// pause -> Settings -> Done -> Save &amp; Quit to Title -> Play Selected (reopen, verify the edited
+/// block, mode and hotbar persisted) -> Save &amp; Quit -> verifies the world is listed -> deletes it -> quits.
 /// Screenshots of every screen are written to --out.
 /// </summary>
 public partial class MenuTest : Node
@@ -51,6 +52,11 @@ public partial class MenuTest : Node
             name.Text = "Menu Test World";
             var seed = Find<LineEdit>(_root, l => l.PlaceholderText.StartsWith("Leave blank"));
             seed.Text = "menu-test-seed";
+            var mode = Find<OptionButton>(_root, o => o.Name == "GameMode");
+            if (mode == null) throw new Exception("Game mode option not found");
+            mode.Select(1);
+            mode.EmitSignal(OptionButton.SignalName.ItemSelected, 1);
+            await Frames(2);
             await Shot("create_world");
             Press("Create World");
 
@@ -60,8 +66,21 @@ public partial class MenuTest : Node
                 if (Time.GetTicksMsec() > deadline) throw new Exception("World never became playable");
                 await Frames(1);
             }
-            _root.Session.IsAutomated = true;
+            var session = _root.Session;
+            session.IsAutomated = true;
             await Frames(30);
+            if (!session.Creative || !session.Inventory.Infinite || session.Inventory[0].IsEmpty)
+                _failures.Add("Creative world did not start in Creative with a filled hotbar");
+            // Select hotbar slot 4 through the real input path, then edit the world.
+            Input.ParseInputEvent(new InputEventAction { Action = InputSetup.HotbarSlot(3), Pressed = true });
+            await Frames(2);
+            Input.ParseInputEvent(new InputEventAction { Action = InputSetup.HotbarSlot(3), Pressed = false });
+            if (session.Inventory.Selected != 3) _failures.Add($"Hotbar key did not select slot 4 (selected {session.Inventory.Selected + 1})");
+            var feet = session.Player.Feet;
+            var marker = new Vector3I(Mathf.FloorToInt(feet.X) + 2, Mathf.FloorToInt(feet.Y) + 3, Mathf.FloorToInt(feet.Z));
+            ushort planks = GameContent.Blocks.IdOf("oak_planks");
+            session.Editor.SetBlock(marker.X, marker.Y, marker.Z, planks);
+            await Frames(10);
             await Shot("in_game");
             _root.Session.SetPaused(true);
             await Frames(5);
@@ -70,6 +89,36 @@ public partial class MenuTest : Node
             await Frames(5);
             await Shot("pause_settings");
             Press("Done");
+            await Frames(3);
+            Press("Save & Quit to Title");
+            await Frames(10);
+
+            // Reopen the world: the edited block, game mode and hotbar selection must persist.
+            Press("Play");
+            await Frames(5);
+            var reopenList = Find<ItemList>(_root, _ => true);
+            int index = -1;
+            for (int i = 0; reopenList != null && i < reopenList.ItemCount; i++)
+                if (reopenList.GetItemText(i).StartsWith("Menu Test World")) index = i;
+            if (index < 0) throw new Exception("World not listed for reopening");
+            reopenList.Select(index);
+            Press("Play Selected");
+            deadline = Time.GetTicksMsec() + 120_000;
+            while (_root.Session == null || _root.Session.State != WorldSession.SessionState.Playing)
+            {
+                if (Time.GetTicksMsec() > deadline) throw new Exception("Reopened world never became playable");
+                await Frames(1);
+            }
+            session = _root.Session;
+            session.IsAutomated = true;
+            await Frames(10);
+            ushort found = session.WorldData.GetBlock(marker.X, marker.Y, marker.Z);
+            if (found != planks) _failures.Add($"Placed block was not persisted (found {GameContent.Blocks[found].Name} at {marker})");
+            if (!session.Creative) _failures.Add("Game mode not persisted");
+            if (session.Inventory.Selected != 3) _failures.Add($"Hotbar selection not persisted ({session.Inventory.Selected + 1})");
+            GD.Print($"[MenuTest] Reopened world: block at {marker} = {GameContent.Blocks[found].Name}, mode {session.Info.GameMode}, slot {session.Inventory.Selected + 1}");
+            await Shot("reopened_world");
+            session.SetPaused(true);
             await Frames(3);
             Press("Save & Quit to Title");
             await Frames(10);

@@ -4,13 +4,23 @@ An original open-world voxel survival sandbox: block-by-block building freedom c
 prehistoric-creature taming, survival systems and technological progression. Built with
 **Godot 4.3 (.NET) and C#**.
 
-> Current state: **Phase 1 — voxel engine, terrain, player movement** (see [ROADMAP.md](ROADMAP.md)).
+> Current state: **Phase 2 — block breaking/placing, hotbar, terrain saving** (see [ROADMAP.md](ROADMAP.md)).
 
 ![Phase 1 overview](docs/screenshots/phase1_overview.png)
 
+| Breaking a block (Survival) | Creative hotbar |
+| --- | --- |
+| ![Breaking](docs/screenshots/phase2_breaking.png) | ![Creative hotbar](docs/screenshots/phase2_creative_hotbar.png) |
+
 ## What you can do in this build
 
-- Create seeded worlds from the title screen (numbers or any text as the seed) and reopen them later.
+- Create seeded Survival or Creative worlds from the title screen (numbers or any text as the seed)
+  and reopen them later — every block you change is saved.
+- Break blocks (timed by hardness, with cracks and particles) and collect them in a 10-slot hotbar;
+  place them back (logs orient to the face you click). Sand and gravel fall, plants pop off when
+  their support is removed, and holes dug next to the sea flood.
+- Creative mode: unlimited blocks, instant breaking, pick block (middle click) and flight
+  (double-tap Space).
 - Explore an effectively infinite, deterministic procedural landscape: hills, valleys, mountains,
   snowy peaks, beaches, oceans and lakes; oak, birch and pine forests, grasslands and deserts.
 - Walk, sprint, crouch (with edge protection), jump (coyote time + jump buffering) and swim.
@@ -81,11 +91,14 @@ runs the unit tests plus two in-engine acceptance tests and writes screenshots a
 to `autotest_output/`:
 
 - `-- --autotest [--seed=TEXT] [--duration=S] [--render-distance=N] [--preset=low|medium|high|ultra] [--out=DIR]`
-  creates a seeded world, sprints the player across the terrain with scripted input, checks the
-  player never falls through terrain, re-generates the spawn column to verify determinism, records
-  frame times and streaming statistics, and exits 0/1.
-- `-- --menutest [--out=DIR]` presses the real menu buttons: title → settings → world list → create
-  world → in-game → pause → settings → save & quit → verifies the world was saved → deletes it.
+  creates a seeded world, runs a scripted editing scenario on a floating test platform (break timing,
+  drops, placement rules, log orientation, falling sand, creative pick/instant break, region-file
+  round-trip), then sprints the player across the terrain, checks the player never falls through
+  terrain, re-generates the spawn column to verify determinism, records frame times and streaming
+  statistics, and exits 0/1.
+- `-- --menutest [--out=DIR]` presses the real menu buttons: title → settings → world list → create a
+  Creative world → in-game (hotbar key, block edit) → pause → settings → save & quit → reopen the world
+  and verify the edited block, game mode and hotbar selection persisted → save & quit → delete it.
 
 CPU benchmark of generation and meshing:
 
@@ -100,8 +113,10 @@ data/            Data-driven content: blocks.json, textures.json
 shaders/         Terrain, foliage, water, sky and menu shaders
 scenes/Main.tscn Entry scene (GameRoot)
 src/Voxel/       Engine-independent core (no Godot types): noise, generation, chunk storage,
-                 greedy meshing, voxel physics/raycasts, procedural textures
-src/Game/        Godot layer: streaming, rendering, player, environment, UI, test harnesses
+                 greedy meshing, voxel physics/raycasts, procedural textures, save format
+                 (Storage/), inventory and block-update rules (Gameplay/)
+src/Game/        Godot layer: streaming, editing, interaction, rendering, player, environment, UI,
+                 test harnesses
 tests/           xUnit tests for src/Voxel
 tools/           Benchmark and test runner
 ```

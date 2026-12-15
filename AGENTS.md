@@ -8,6 +8,9 @@
 - World generation must stay deterministic: use `Hashing`/`DeterministicRandom` seeded from the world
   seed and positions. Never use `System.Random`, `string.GetHashCode` or thread-dependent state.
 - `VoxelWorldData` is mutated only on the main thread. Worker jobs receive column references.
+- All runtime block changes go through `WorldEditor.SetBlock` (re-meshing, block updates, save
+  tracking). Calling `VoxelWorldData.SetBlock` directly skips all of that.
+- Saves reference blocks and items by **name**, never by numeric id.
 - Never instantiate a node per block. Terrain = one pooled `MeshInstance3D` per chunk.
 - Do not silently remove features; update CHANGELOG.md, ROADMAP.md and KNOWN_ISSUES.md per phase.
 
@@ -33,3 +36,8 @@ fail the exit code.
 - Vertex-displacing greedy-meshed surfaces opens cracks at T-junctions; use normal mapping instead.
 - FSR scaling is Forward+-only; use `GameSettings.UpscaleMode`.
 - Godot front faces are clockwise; `ChunkMesher.CrossSign` encodes the winding per axis.
+- An edit at a chunk border changes neighbour meshes without changing their version: bump the
+  neighbour's stamp (`ChunkStreamer.MarkDirty` does this), or the neighbour keeps a stale mesh.
+- `ScriptedInput` one-frame flags are cleared in `PlayerController` `EndFrame`; anything reading them
+  must process earlier (`BlockInteraction` uses `ProcessPriority = -10`).
+- Test worlds live in folders starting with `_` and are hidden from the world list.

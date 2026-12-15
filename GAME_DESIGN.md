@@ -42,6 +42,15 @@ panels, rounded corners, warm amber accent. All art is original and generated in
 Walk 4.3 m/s, sprint 6.8 m/s, crouch 1.7 m/s, swim 3.0 m/s; gravity 28 m/s²; jump height 1.25 m;
 coyote time 0.12 s; jump buffer 0.15 s; player box 0.6 × 1.8 m (1.5 m crouched), eye 1.62 m.
 
+## Building and modes (Phase 2 values)
+- Reach 5 blocks. Survival break time = hardness × 1.5 s by hand (dirt 0.75 s, stone 2.25 s,
+  logs 3 s, plants instant); bedrock is unbreakable. Tools that speed this up arrive in Phase 3.
+- Placement repeats every 0.22 s while held; never inside the player; plants need a solid block below.
+- Hotbar: 10 slots, stacks of 64. Survival starts empty — everything comes from the world.
+- Creative: infinite prefilled hotbar, instant breaking (0.2 s repeat), pick block, flight
+  10.9 m/s (21.6 m/s sprinting, 7.5 m/s vertical).
+- Sand and gravel fall; water floods dug holes below sea level that touch water.
+
 ## Time
 Day = 40 real minutes by default (configurable in later world settings); 8-phase moon cycle.
 Seasons, weather and biome-specific skies arrive in Phase 7.

@@ -1,5 +1,42 @@
 # Changelog
 
+## [0.2.0] — Phase 2: breaking, placing, hotbar, terrain saving
+
+### Added
+- Block targeting (5-block reach) with an outline; cross plants get a smaller selection box.
+- Breaking: hold left click; Survival time = hardness × 1.5 s with a 10-stage procedural crack
+  overlay; unbreakable blocks (hardness < 0) stay; particles tinted with the block's average colour.
+- Placing: right click on a face (or into a replaceable block such as tall grass or water), held to
+  repeat every 0.22 s, refused inside the player or without support for plants. Logs orient to the
+  clicked face (new `[x]`/`[z]` variants generated from `"placement": "axis"`, with rotated bark).
+- 10-slot hotbar (keys 1–0, mouse wheel) with stacks of 64, isometric icons rendered from the block
+  textures, item name pop-up. Drops go to the hotbar (non-block items wait for Phase 3).
+- Game modes chosen at world creation. Creative: prefilled infinite hotbar, instant breaking,
+  middle-click pick block, double-tap Space to fly (Space/Ctrl for up/down, Shift for speed).
+- Block updates (budgeted queue in the core library): sand and gravel fall as entities and land;
+  plants break when their support is removed; water fills dug cells below sea level next to water
+  and falls down columns (no sideways spreading above sea level).
+- `WorldEditor`: single path for runtime edits — height map and edit counters stay current, every
+  chunk whose padded mesh volume contains the block is re-meshed with priority (urgent worker queue).
+- Persistence: edited columns are stored in region files (`regions/r.X.Z.pfr`, 32×32 columns) with a
+  per-column block-name palette, run-length encoding and Deflate (~3.6 KB per edited column);
+  unknown block names load as air; corrupt regions regenerate with a warning; atomic writes via
+  temporary file. Saved on unload, autosave (60 s), Save & Quit and window close.
+- world.json format 2: game mode, hotbar contents (by block name), selected slot, flight state.
+- Debug overlay: targeted block and face, break progress/time, edit/fall/update counters, save stats.
+- Tests: serializer round-trip, name remapping and unknown blocks, region store persistence and
+  corruption handling, inventory, axis variants and rotated textures, gravity/plant/water rules,
+  height map tracking (34 unit tests). The autotest now runs a scripted editing scenario (break timing,
+  drops, placement, refusal inside the player, log axis, falling sand, creative pick/instant break,
+  save round-trip); the menu test creates a Creative world, edits it, reopens it and verifies the
+  edit, mode and hotbar selection persisted.
+
+### Changed
+- `VoxelWorldData.SetBlock` ignores no-op edits and maintains the height map.
+- Stale mesh results are uploaded and immediately rebuilt instead of discarded (no invisible frames).
+- `MarkDirty` covers diagonal neighbours (ambient occlusion at chunk corners).
+- Worlds whose folder starts with `_` (test worlds) are hidden from the world list.
+
 ## [0.1.0] — Phase 1: voxel engine, terrain, player movement
 
 ### Added

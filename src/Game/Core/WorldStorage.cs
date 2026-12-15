@@ -9,7 +9,12 @@ namespace PrimalFrontier.Game.Core;
 /// <summary>Metadata for one saved world (user://worlds/&lt;folder&gt;/world.json).</summary>
 public sealed class WorldInfo
 {
-    public int FormatVersion { get; set; } = 1;
+    public const string Survival = "Survival";
+    public const string Creative = "Creative";
+    public const int CurrentFormat = 2;
+
+    /// <summary>1 = Phase 1 (metadata only); 2 = adds hotbar and region files of modified terrain.</summary>
+    public int FormatVersion { get; set; } = CurrentFormat;
     public string Name { get; set; } = "New World";
     public string SeedText { get; set; } = "";
     public long Seed { get; set; }
@@ -26,15 +31,30 @@ public sealed class WorldInfo
     public float PlayerZ { get; set; }
     public float PlayerYaw { get; set; }
     public float PlayerPitch { get; set; }
+    public bool PlayerFlying { get; set; }
+
+    /// <summary>Hotbar contents by block name (names keep saves valid when block ids change).</summary>
+    public List<SavedStack> Hotbar { get; set; } = new();
+    public int SelectedSlot { get; set; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsCreative => GameMode == Creative;
 
     /// <summary>Folder name under user://worlds (not serialized).</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public string Folder { get; set; } = "";
 }
 
+public sealed class SavedStack
+{
+    public int Slot { get; set; }
+    public string Item { get; set; } = "";
+    public int Count { get; set; }
+}
+
 /// <summary>
-/// World save management. Phase 1 persists world metadata, the player position and time of day.
-/// Terrain modifications are persisted from Phase 2 (region files).
+/// World save management: world.json holds metadata, player state and hotbar; regions/ holds the
+/// columns the player modified (see <see cref="PrimalFrontier.Voxel.Storage.RegionStore"/>).
 /// </summary>
 public static class WorldStorage
 {
@@ -49,6 +69,7 @@ public static class WorldStorage
         if (dir == null) return list;
         foreach (string folder in dir.GetDirectories())
         {
+            if (folder.StartsWith('_')) continue; // reserved for automated tests
             var info = Load(folder);
             if (info != null) list.Add(info);
         }
@@ -86,6 +107,10 @@ public static class WorldStorage
         }
         f.StoreString(JsonSerializer.Serialize(info, Options));
     }
+
+    /// <summary>Absolute path of the world's region folder (null for an unsaved world).</summary>
+    public static string RegionFolder(WorldInfo info) =>
+        string.IsNullOrEmpty(info.Folder) ? null : ProjectSettings.GlobalizePath($"{Root}/{info.Folder}/regions");
 
     public static bool Delete(WorldInfo info)
     {

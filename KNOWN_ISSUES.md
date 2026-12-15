@@ -1,19 +1,28 @@
 # Known Issues and Limitations
 
-## Phase 1 scope limits (planned work, not bugs)
-- Block breaking/placing, hotbar and terrain persistence arrive in Phase 2. Only world metadata
-  (player position, time) is saved today; terrain is regenerated from the seed.
+## Scope limits (planned work, not bugs)
+- No item system yet (Phase 3): drops that are not blocks (flint, sticks, plant fiber) are skipped,
+  drops go straight to the hotbar (lost when it is full) and there is no inventory screen or tools —
+  everything is broken by hand.
+- Water is a simple bounded infill rule, not a fluid simulation: it fills dug cells at or below sea
+  level next to water and falls straight down, but never spreads sideways above sea level, never
+  recedes and cannot be targeted or removed. A proper flowing-water model is planned with Phase 7.
+- A falling block that lands in a non-replaceable cell is lost (no item entities yet).
 - No caves, rivers or full biome roster yet (Phase 6). Deep underground chunks are stored as uniform
   stone, so ores currently appear only near the surface.
 - No block light / sky light propagation yet (Phase 7); underground areas are lit like the surface
   (shadows partly compensate). No level-of-detail meshes for distant chunks yet.
 - No audio (Phase 19). Key rebinding UI is not implemented (bindings live in `InputSetup.cs`).
-- Only Survival exists as a game-mode label; survival stats arrive in Phase 5.
+- Survival has no health/hunger yet (Phase 5); falling is harmless.
 
 ## Known issues
 - **Memory:** each surface chunk stores a 64 KB `ushort` array (~210 KB per column on average).
-  Render distance 32 can use several hundred MB of voxel data. Palette compression is planned with the
-  Phase 2 region-file work.
+  Render distance 32 can use several hundred MB of voxel data. In-memory palette compression was moved
+  to Phase 6 (the save format is already compact: ~3.6 KB per edited column).
+- Worker threads read column data while the main thread edits it. A mesh built during an edit can mix
+  old and new blocks for one frame; the version/stamp check rebuilds it immediately.
+- Saving encodes edited columns on the main thread (~1 ms per edited column in the benchmark); saving a
+  very large number of edited columns at once can cause a short hitch.
 - **Compatibility renderer:** water depth fade and shoreline foam are not available (no depth texture
   in that renderer), so water looks flatter. SSAO and volumetric fog are Forward+ only.
 - **Shutdown crash on Mesa lavapipe (software Vulkan):** with the Forward+ and Mobile renderers the
@@ -23,10 +32,11 @@
   earlier `rc_owner` abort), un-disposed mesh/image wrappers, the FSR renderer detection and the quit
   sequence. No symbolised backtrace is available from the release engine binary. Not yet tested on hardware GPUs.
   `tools/run_tests.sh` takes the verdict from `report.json` rather than the exit code.
-- Mesh results for chunks edited during meshing are discarded and rebuilt (by design); with Phase 2
-  editing this may cause a one-frame delay before an edit appears.
-- Very fast travel (e.g. future flight) can outrun generation; the player then freezes in place until
-  terrain exists (intentional safety), which is visible as a brief stop.
+- Edits appear after the urgent re-mesh returns from a worker (typically the next frame; at ~7 FPS in
+  the software-rendering test container this is visible).
+- Very fast travel (Creative flight with sprint, 21.6 m/s) can outrun generation; the player then
+  freezes in place until terrain exists (intentional safety), which is visible as a brief stop.
+- The block outline is drawn with 1-pixel lines (Godot has no line width); it can be faint at high resolutions.
 - Greedy-meshed faces can show tiny sub-pixel sparkles at T-junctions on some GPUs; vertex-displaced
   water waves were removed for this reason.
 

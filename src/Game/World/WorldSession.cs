@@ -2,10 +2,13 @@ using System;
 using System.Text;
 using Godot;
 using PrimalFrontier.Game.Core;
+using PrimalFrontier.Game.Interaction;
 using PrimalFrontier.Game.Player;
 using PrimalFrontier.Game.Rendering;
 using PrimalFrontier.Game.UI;
 using PrimalFrontier.Voxel.Blocks;
+using PrimalFrontier.Voxel.Gameplay;
+using PrimalFrontier.Voxel.Storage;
 using PrimalFrontier.Voxel.Generation;
 using PrimalFrontier.Voxel.Physics;
 using PrimalFrontier.Voxel.World;
@@ -39,6 +42,13 @@ public partial class WorldSession : Node3D
     public VoxelWorldData WorldData { get; private set; }
     public WorldGenerator Generator { get; private set; }
     public Hud Hud { get; private set; }
+    public WorldEditor Editor { get; private set; }
+    public BlockInteraction Interaction { get; private set; }
+    public PlayerInventory Inventory { get; private set; }
+    public BlockArt Art { get; private set; }
+    public HotbarUi Hotbar { get; private set; }
+    public RegionStore Store { get; private set; }
+    public bool Creative => Info.IsCreative;
     public bool Paused => _pauseMenu != null;
     public double LoadSeconds { get; private set; }
 
@@ -84,12 +94,28 @@ public partial class WorldSession : Node3D
         _renderer.Init(_materials);
         AddChild(_renderer);
 
-        Streamer = new ChunkStreamer(WorldData, Generator, _renderer, WorkerPool.DefaultThreadCount());
+        string regionFolder = WorldStorage.RegionFolder(Info);
+        if (regionFolder != null) Store = new RegionStore(regionFolder, _registry);
+        Streamer = new ChunkStreamer(WorldData, Generator, _renderer, WorkerPool.DefaultThreadCount(), Store);
+        Art = new BlockArt(_registry, _materials);
+
+        Editor = new WorldEditor { Name = "Editor" };
+        Editor.Init(WorldData, Streamer, _registry, Art);
+        Editor.BlockLanded = (x, y, z) => PushPlayerOutOf(x, y, z);
+        AddChild(Editor);
+
+        Inventory = new PlayerInventory { Infinite = Creative };
+        LoadInventory();
 
         _keyboard = new KeyboardMouseInput { Settings = Settings, Enabled = false };
         Player = new PlayerController { Name = "Player" };
         Player.Init(WorldData, _registry, Settings, _keyboard);
+        Player.CanFly = Creative;
         AddChild(Player);
+
+        Interaction = new BlockInteraction { Name = "Interaction", Enabled = false };
+        Interaction.Init(Editor, Player, Inventory, _registry, Art, Creative);
+        AddChild(Interaction);
 
         if (Info.HasPlayerPosition)
         {
@@ -109,6 +135,9 @@ public partial class WorldSession : Node3D
         AddChild(_ui);
         Hud = new Hud { Name = "Hud" };
         _ui.AddChild(Hud);
+        Hotbar = new HotbarUi { Name = "Hotbar", Creative = Creative };
+        Hotbar.Init(Inventory, _registry, Art);
+        Hud.AddChild(Hotbar);
         _debug = new DebugOverlay { Name = "Debug", Visible = false, SessionInfo = BuildDebugInfo };
         _ui.AddChild(_debug);
         _loading = new LoadingScreen { Name = "Loading" };
@@ -126,6 +155,8 @@ public partial class WorldSession : Node3D
         Settings.Changed -= ApplySettings;
         Streamer?.Dispose();
         Streamer = null;
+        Art?.Dispose();
+        Art = null;
         Input.MouseMode = Input.MouseModeEnum.Visible;
     }
 
@@ -181,13 +212,14 @@ public partial class WorldSession : Node3D
         if (!meshed) return;
 
         PlaceAtSafeSpawn();
+        Player.Flying = Creative && Info.PlayerFlying;
         State = SessionState.Playing;
         LoadSeconds = _loadTimer;
         _loading.QueueFree();
         _loading = null;
         Hud.Visible = true;
         SetPaused(false);
-        Hud.ShowMessage(Info.Name, 3.5);
+        Hud.ShowMessage(Creative ? $"{Info.Name} — Creative" : Info.Name, 3.5);
         GD.Print($"[World] Spawn area ready after {_loadTimer:0.00}s at {Player.Feet}");
         BecamePlayable?.Invoke();
     }
@@ -272,7 +304,17 @@ public partial class WorldSession : Node3D
             Input.MouseMode = Input.MouseModeEnum.Captured;
             return;
         }
-        if (e.IsActionPressed(InputSetup.ToggleDebug)) _debug.Visible = !_debug.Visible;
+        for (int i = 0; i < PlayerInventory.HotbarSize; i++)
+        {
+            if (e.IsActionPressed(InputSetup.HotbarSlot(i)))
+            {
+                Inventory.Selected = i;
+                return;
+            }
+        }
+        if (e.IsActionPressed(InputSetup.HotbarNext)) Inventory.Selected++;
+        else if (e.IsActionPressed(InputSetup.HotbarPrev)) Inventory.Selected--;
+        else if (e.IsActionPressed(InputSetup.ToggleDebug)) _debug.Visible = !_debug.Visible;
         else if (e.IsActionPressed(InputSetup.TogglePerspective)) Player.CyclePerspective();
         else if (e.IsActionPressed(InputSetup.ToggleHud))
         {
@@ -301,6 +343,8 @@ public partial class WorldSession : Node3D
             Input.MouseMode = Input.MouseModeEnum.Visible;
             _keyboard.Enabled = false;
             Player.ProcessMode = ProcessModeEnum.Disabled;
+            Interaction.ProcessMode = ProcessModeEnum.Disabled;
+            Editor.ProcessMode = ProcessModeEnum.Disabled;
             Environment.TimeFrozen = true;
         }
         else
@@ -310,6 +354,9 @@ public partial class WorldSession : Node3D
             if (!IsAutomated) Input.MouseMode = Input.MouseModeEnum.Captured;
             _keyboard.Enabled = !IsAutomated;
             Player.ProcessMode = ProcessModeEnum.Inherit;
+            Interaction.ProcessMode = ProcessModeEnum.Inherit;
+            Interaction.Enabled = true;
+            Editor.ProcessMode = ProcessModeEnum.Inherit;
             Environment.TimeFrozen = false;
         }
     }
@@ -335,10 +382,79 @@ public partial class WorldSession : Node3D
         Info.PlayerZ = Player.Feet.Z;
         Info.PlayerYaw = Player.Yaw;
         Info.PlayerPitch = Player.Pitch;
+        Info.PlayerFlying = Player.Flying;
+        SaveInventory();
+        Editor.SettleFallingBlocks();
+        try
+        {
+            Streamer.SaveAll();
+        }
+        catch (Exception e)
+        {
+            GD.PushError($"[World] Saving terrain failed: {e.Message}");
+            Hud.ShowMessage("Saving terrain failed — see log", 4);
+        }
+        if (Store != null)
+            foreach (var w in Store.Warnings) GD.PushWarning($"[World] {w}");
+        Store?.Warnings.Clear();
+        Info.FormatVersion = WorldInfo.CurrentFormat;
         Info.TimeOfDay = Environment.TimeOfDay;
         Info.DayNumber = Environment.DayNumber;
         Info.LastPlayedUtc = DateTime.UtcNow;
         WorldStorage.Save(Info);
+    }
+
+    private static readonly string[] CreativeHotbar =
+        { "grass", "dirt", "stone", "cobblestone", "oak_planks", "oak_log", "birch_log", "sand", "gravel", "oak_leaves" };
+
+    private void LoadInventory()
+    {
+        bool any = false;
+        foreach (var s in Info.Hotbar)
+        {
+            if (s.Slot < 0 || s.Slot >= PlayerInventory.HotbarSize || s.Count <= 0) continue;
+            if (!_registry.TryGet(s.Item, out var def))
+            {
+                GD.PushWarning($"[World] Hotbar item '{s.Item}' no longer exists; dropped");
+                continue;
+            }
+            Inventory.SetSlot(s.Slot, new ItemStack(def.ItemBlock, s.Count));
+            any = true;
+        }
+        if (!any && Creative && !Info.HasPlayerPosition)
+            for (int i = 0; i < CreativeHotbar.Length; i++)
+                if (_registry.TryGet(CreativeHotbar[i], out var def))
+                    Inventory.SetSlot(i, new ItemStack(def.Id, PlayerInventory.MaxStack));
+        Inventory.Selected = Info.SelectedSlot;
+    }
+
+    private void SaveInventory()
+    {
+        Info.Hotbar.Clear();
+        for (int i = 0; i < PlayerInventory.HotbarSize; i++)
+        {
+            var st = Inventory[i];
+            if (st.IsEmpty) continue;
+            Info.Hotbar.Add(new SavedStack { Slot = i, Item = _registry[st.Block].Name, Count = st.Count });
+        }
+        Info.SelectedSlot = Inventory.Selected;
+    }
+
+    /// <summary>A block landed or was placed inside the player: lift them on top of it instead of trapping them.</summary>
+    private void PushPlayerOutOf(int x, int y, int z)
+    {
+        var phys = new VoxelPhysics(WorldData, _registry);
+        var feet = Player.Feet;
+        var box = Aabb.FromFeet(feet, PlayerController.Width, PlayerController.StandHeight);
+        var cell = new Aabb(new NVec3(x, y, z), new NVec3(x + 1, y + 1, z + 1));
+        if (!cell.Intersects(box)) return;
+        int guard = 0;
+        while (phys.Overlaps(box) && guard++ < 64)
+        {
+            feet.Y = MathF.Floor(feet.Y) + 1;
+            box = Aabb.FromFeet(feet, PlayerController.Width, PlayerController.StandHeight);
+        }
+        Player.Teleport(feet);
     }
 
     public string TakeScreenshot(string path = null)
@@ -398,7 +514,10 @@ public partial class WorldSession : Node3D
         var camFwd = -Player.Camera.GlobalTransform.Basis.Z;
         if (VoxelRaycast.Cast(WorldData, eye, new NVec3(camFwd.X, camFwd.Y, camFwd.Z), 8f,
                 id => _registry.RenderOf[id] != BlockRenderType.None && _registry.RenderOf[id] != BlockRenderType.Liquid, out var hit))
-            sb.AppendLine($"Looking at {_registry[hit.Block].DisplayName} ({hit.X}, {hit.Y}, {hit.Z}) {hit.Distance:0.0} m");
+        {
+            sb.AppendLine($"Looking at {_registry[hit.Block].DisplayName} [{_registry[hit.Block].Name}] ({hit.X}, {hit.Y}, {hit.Z}) face {hit.NX},{hit.NY},{hit.NZ}  {hit.Distance:0.0} m");
+            if (Interaction.HasTarget && Interaction.BreakProgress > 0) sb.AppendLine($"Breaking {Interaction.BreakProgress * 100:0}%  (break time {Interaction.BreakTime(hit.Block):0.00} s)");
+        }
         else
             sb.AppendLine("Looking at -");
         sb.AppendLine($"World '{Info.Name}'  seed {Info.SeedText}  {Environment.DescribeTime()}");
@@ -406,6 +525,10 @@ public partial class WorldSession : Node3D
         sb.AppendLine($"Streaming: gen {Streamer.GenInFlight} / mesh {Streamer.MeshInFlight} in flight, {Streamer.PendingUploads} uploads queued, {Streamer.WorkerThreads} threads");
         sb.AppendLine($"Timing: column gen {Streamer.AvgGenMs:0.0} ms  chunk mesh {Streamer.AvgMeshMs:0.00} ms  render distance {Streamer.RenderDistance}  scale {GetViewport().Scaling3DScale:0.00}");
         sb.AppendLine($"Voxel data ≈ {WorldData.EstimateMemoryBytes() / 1048576.0:0} MB");
+        sb.AppendLine($"Mode {Info.GameMode}{(Player.Flying ? " (flying)" : "")}   edits {Editor.TotalEdits}  broken {Interaction.BlocksBroken}  placed {Interaction.BlocksPlaced}  falling {Editor.FallingCount}  updates queued {Editor.Updates.Pending}");
+        sb.AppendLine(Store == null
+            ? "Saving disabled for this world"
+            : $"Save: {Streamer.UnsavedColumns} columns with unsaved edits, {Streamer.ColumnsSaved} column saves, {Store.RegionsWritten} region writes, {Streamer.ColumnsLoadedFromSave} columns loaded from save");
         return sb.ToString();
     }
 }

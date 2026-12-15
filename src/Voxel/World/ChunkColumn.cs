@@ -18,6 +18,14 @@ public sealed class ChunkColumn
     /// <summary>Highest chunk index (inclusive) that contains any non-air block.</summary>
     public int TopChunk { get; set; }
 
+    /// <summary>Number of player/world edits applied since the column was loaded (main thread only).</summary>
+    public int Edits { get; set; }
+
+    /// <summary>Value of <see cref="Edits"/> when the column was last written to the save.</summary>
+    public int SavedEdits { get; set; }
+
+    public bool HasUnsavedEdits => Edits != SavedEdits;
+
     public ChunkColumn(int cx, int cz)
     {
         CX = cx;

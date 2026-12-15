@@ -29,7 +29,7 @@ public partial class MainMenu : Control
         bg.MouseFilter = MouseFilterEnum.Ignore;
         AddChild(bg);
 
-        var version = UiTheme.Caption($"Primal Frontier v{ProjectSettings.GetSetting("application/config/version")} · Phase 1 build", 13);
+        var version = UiTheme.Caption($"Primal Frontier v{ProjectSettings.GetSetting("application/config/version")} · Phase 2 build", 13);
         version.AnchorTop = 1;
         version.AnchorBottom = 1;
         version.OffsetLeft = 16;
@@ -148,6 +148,17 @@ public partial class MainMenu : Control
         hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         hint.CustomMinimumSize = new Vector2(500, 0);
         box.AddChild(hint);
+        box.AddChild(UiTheme.Caption("Game mode"));
+        var mode = new OptionButton { Name = "GameMode" };
+        mode.AddItem(WorldInfo.Survival);
+        mode.AddItem(WorldInfo.Creative);
+        mode.Selected = 0;
+        box.AddChild(mode);
+        var modeHint = UiTheme.Caption(ModeDescription(WorldInfo.Survival), 13);
+        modeHint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        modeHint.CustomMinimumSize = new Vector2(500, 0);
+        box.AddChild(modeHint);
+        mode.ItemSelected += i => modeHint.Text = ModeDescription(mode.GetItemText((int)i));
         box.AddChild(new Control { CustomMinimumSize = new Vector2(0, 8) });
 
         var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
@@ -156,7 +167,7 @@ public partial class MainMenu : Control
         row.AddChild(UiTheme.MenuButton("Back", ShowWorldSelect, 120));
         row.AddChild(UiTheme.MenuButton("Create World", () =>
         {
-            var info = CreateWorldInfo(name.Text, seed.Text);
+            var info = CreateWorldInfo(name.Text, seed.Text, mode.GetItemText(mode.Selected));
             WorldStorage.Save(info);
             _startWorld(info);
         }, 180));
@@ -164,7 +175,11 @@ public partial class MainMenu : Control
         name.CallDeferred(Control.MethodName.GrabFocus);
     }
 
-    public static WorldInfo CreateWorldInfo(string name, string seedText)
+    private static string ModeDescription(string mode) => mode == WorldInfo.Creative
+        ? "Creative: unlimited blocks, instant breaking, double-tap Space to fly, middle-click to pick blocks."
+        : "Survival: gather blocks by breaking them; harder blocks take longer to break.";
+
+    public static WorldInfo CreateWorldInfo(string name, string seedText, string gameMode = WorldInfo.Survival)
     {
         seedText = (seedText ?? "").Trim();
         if (seedText.Length == 0)
@@ -180,6 +195,7 @@ public partial class MainMenu : Control
             Name = name,
             SeedText = seedText,
             Seed = Hashing.ParseSeed(seedText),
+            GameMode = gameMode == WorldInfo.Creative ? WorldInfo.Creative : WorldInfo.Survival,
             CreatedUtc = DateTime.UtcNow,
             LastPlayedUtc = DateTime.UtcNow,
         };

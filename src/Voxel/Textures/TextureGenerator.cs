@@ -45,7 +45,44 @@ public sealed class TextureGenerator
         }
     }
 
-    public bool Has(string name) => _specs.ContainsKey(name);
+    public bool Has(string name) => _specs.ContainsKey(StripModifier(name, out _));
+
+    private static string StripModifier(string name, out bool rotate90)
+    {
+        rotate90 = name.EndsWith("@r90", StringComparison.Ordinal);
+        return rotate90 ? name[..^4] : name;
+    }
+
+    /// <summary>Rotates an RGBA square image 90 degrees clockwise.</summary>
+    public static byte[] Rotate90(byte[] src, int size)
+    {
+        var dst = new byte[src.Length];
+        for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++)
+        {
+            int si = (y * size + x) * 4;
+            int dx = size - 1 - y, dy = x;
+            int di = (dy * size + dx) * 4;
+            dst[di] = src[si];
+            dst[di + 1] = src[si + 1];
+            dst[di + 2] = src[si + 2];
+            dst[di + 3] = src[si + 3];
+        }
+        return dst;
+    }
+
+    /// <summary>Average opaque colour of a texture (used for particles and map colours).</summary>
+    public static (byte R, byte G, byte B) AverageColor(byte[] rgba)
+    {
+        long r = 0, g = 0, b = 0, n = 0;
+        for (int i = 0; i < rgba.Length; i += 4)
+        {
+            if (rgba[i + 3] < 128) continue;
+            r += rgba[i]; g += rgba[i + 1]; b += rgba[i + 2]; n++;
+        }
+        if (n == 0) return (128, 128, 128);
+        return ((byte)(r / n), (byte)(g / n), (byte)(b / n));
+    }
 
     private static (byte, byte, byte)[] ParsePalette(JsonElement arr)
     {
@@ -64,6 +101,8 @@ public sealed class TextureGenerator
     /// <summary>Generates RGBA8 pixels (row-major, top row first). Unknown names give a magenta checkerboard.</summary>
     public byte[] Generate(string name)
     {
+        string baseName = StripModifier(name, out bool rotate);
+        if (rotate) return Rotate90(Generate(baseName), Size);
         var img = new Canvas(Size);
         if (!_specs.TryGetValue(name, out var spec))
         {

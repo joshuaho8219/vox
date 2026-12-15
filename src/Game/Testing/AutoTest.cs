@@ -7,7 +7,9 @@ using Godot;
 using PrimalFrontier.Game.Core;
 using PrimalFrontier.Game.Player;
 using PrimalFrontier.Game.World;
+using PrimalFrontier.Voxel.Gameplay;
 using PrimalFrontier.Voxel.Generation;
+using PrimalFrontier.Voxel.Storage;
 using static PrimalFrontier.Voxel.VoxelConstants;
 
 namespace PrimalFrontier.Game.Testing;
@@ -41,6 +43,9 @@ public partial class AutoTest : Node
     private float _belowSurfaceWorst;
     private int _peakColumns;
     private string _determinism = "not run";
+    private bool _editPhase;
+    private double _walkStart = double.MaxValue;
+    private readonly Dictionary<string, object> _edit = new();
 
     public AutoTest(Dictionary<string, string> args)
     {
@@ -63,9 +68,11 @@ public partial class AutoTest : Node
         _session.Player.InputSource = _input;
         _spawnPos = _session.Player.Feet;
         _sinceSpawn = 0;
-        _nextShot = 2.0;
+        _nextShot = double.MaxValue;
         GD.Print($"[AutoTest] Playable after {_session.LoadSeconds:0.00}s; spawn {_spawnPos}");
         CheckDeterminism();
+        _editPhase = true;
+        RunEditTest();
     }
 
     private void CheckDeterminism()
@@ -114,7 +121,8 @@ public partial class AutoTest : Node
 
         // Falling-through check: compare against the generated surface height (Phase 1 has no caves).
         int bx = (int)MathF.Floor(feet.X), bz = (int)MathF.Floor(feet.Z);
-        if (_session.WorldData.TryGetColumn(bx >> ChunkShift, bz >> ChunkShift, out var col))
+        // (Skipped during the editing test: its floating platform raises the height map above the player.)
+        if (!_editPhase && _session.WorldData.TryGetColumn(bx >> ChunkShift, bz >> ChunkShift, out var col))
         {
             int surface = col.HeightMap[(bx & ChunkMask) | ((bz & ChunkMask) << ChunkShift)];
             float below = surface + 1 - feet.Y;
@@ -127,13 +135,19 @@ public partial class AutoTest : Node
         Drive(delta);
 
         if (_sinceSpawn >= _nextShot) TakeShots();
-        if (_sinceSpawn >= _duration) Finish();
+        if (_sinceSpawn >= _duration + (_walkStart < double.MaxValue ? _walkStart : 0) || _sinceSpawn >= _duration + 60) Finish();
     }
 
     private void Drive(double delta)
     {
         var player = _session.Player;
-        double s = _sinceSpawn;
+        if (_editPhase)
+        {
+            _input.Move = Vector2.Zero;
+            _input.Sprint = false;
+            return;
+        }
+        double s = _sinceSpawn - _walkStart;
         // Settle for a moment, then sprint across the landscape, turning periodically.
         if (s < 1.5)
         {
@@ -162,6 +176,220 @@ public partial class AutoTest : Node
         }
         // Look slightly down for nicer screenshots of the terrain.
         player.Pitch = Mathf.Lerp(player.Pitch, -8f, 0.05f);
+    }
+
+    // ------------------------------------------------------------------ block editing test
+
+    private SignalAwaiter NextFrame() => ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+
+    private async System.Threading.Tasks.Task Frames(int n)
+    {
+        for (int i = 0; i < n; i++) await NextFrame();
+    }
+
+    /// <summary>Waits until the condition holds; returns false on timeout (seconds of game time).</summary>
+    private async System.Threading.Tasks.Task<bool> Until(Func<bool> condition, double timeout)
+    {
+        double start = _t;
+        while (!condition())
+        {
+            if (_t - start > timeout || _finished) return false;
+            await NextFrame();
+        }
+        return true;
+    }
+
+    private void Aim(Vector3 point)
+    {
+        var p = _session.Player;
+        var eye = p.EyePosition;
+        var d = new Vector3(point.X - eye.X, point.Y - eye.Y, point.Z - eye.Z);
+        p.Yaw = Mathf.RadToDeg(MathF.Atan2(-d.X, -d.Z));
+        p.Pitch = Mathf.RadToDeg(MathF.Atan2(d.Y, new Vector2(d.X, d.Z).Length()));
+    }
+
+    private void Check(string name, bool ok, string detail = "")
+    {
+        _edit[name] = ok ? "ok" : $"FAILED {detail}".Trim();
+        if (!ok) _failures.Add($"Edit test '{name}' failed {detail}".Trim());
+        GD.Print($"[AutoTest] edit check {name}: {(ok ? "ok" : "FAILED " + detail)}");
+    }
+
+    private async void RunEditTest()
+    {
+        var s = _session;
+        var reg = GameContent.Blocks;
+        var ed = s.Editor;
+        var inv = s.Inventory;
+        var inter = s.Interaction;
+        ushort stone = reg.IdOf("stone"), dirt = reg.IdOf("dirt"), sand = reg.IdOf("sand"), log = reg.IdOf("oak_log");
+        try
+        {
+            await Frames(5);
+            // A floating stone platform 30 blocks above spawn gives every check known geometry.
+            int sx = (int)MathF.Floor(_spawnPos.X), sz = (int)MathF.Floor(_spawnPos.Z);
+            int py = (int)MathF.Floor(_spawnPos.Y) + 30;
+            var placedByTest = new List<Vector3I>();
+            void Put(int x, int y, int z, ushort id)
+            {
+                ed.SetBlock(x, y, z, id);
+                placedByTest.Add(new Vector3I(x, y, z));
+            }
+            for (int dz = -3; dz <= 2; dz++)
+            for (int dx = -2; dx <= 2; dx++)
+                Put(sx + dx, py, sz + dz, stone);
+            Put(sx, py, sz - 2, dirt);          // break target
+            Put(sx, py + 2, sz - 2, stone);     // eye-level wall for the side placement
+            s.Player.Teleport(new System.Numerics.Vector3(sx + 0.5f, py + 1, sz + 0.5f), 0f, 0f);
+            Check("platform_built", ed.GetBlock(sx, py, sz) == stone);
+            await Until(() => s.Player.OnGround, 5);
+            await Frames(3);
+
+            // 1. Survival breaking takes hardness x 1.5 s and gives the drop.
+            Aim(new Vector3(sx + 0.5f, py + 0.9f, sz - 1.5f));
+            await Frames(3);
+            Check("target_dirt", inter.HasTarget && inter.Target.Block == dirt, $"target {inter.Target.X},{inter.Target.Y},{inter.Target.Z} block {inter.Target.Block}");
+            float expected = inter.BreakTime(dirt);
+            int broken = inter.BlocksBroken;
+            double held = 0;
+            bool shotTaken = false;
+            _input.AttackHeld = true;
+            while (inter.BlocksBroken == broken && held < 10)
+            {
+                await NextFrame();
+                held += Math.Min(GetProcessDeltaTime(), 0.1);
+                if (!shotTaken && inter.BreakProgress > 0.5f)
+                {
+                    shotTaken = true;
+                    CallDeferred(nameof(Capture), "breaking_cracks");
+                }
+            }
+            _input.AttackHeld = false;
+            _edit["break_time_expected_s"] = Math.Round(expected, 2);
+            _edit["break_time_measured_s"] = Math.Round(held, 2);
+            Check("break_dirt", ed.GetBlock(sx, py, sz - 2) == 0, $"block now {ed.GetBlock(sx, py, sz - 2)}");
+            Check("break_duration", held >= expected * 0.9 && held <= expected + 0.35, $"held {held:0.00}s expected {expected:0.00}s");
+            Check("drop_collected", inv[0].Block == dirt && inv[0].Count == 1, $"slot0 {inv[0].Block}x{inv[0].Count}");
+
+            // 2. Placing on a top face consumes the item.
+            inv.Selected = 0;
+            Aim(new Vector3(sx + 0.5f, py + 1f, sz - 0.5f));
+            await Frames(3);
+            _input.UseHeld = true;
+            await Frames(2);
+            _input.UseHeld = false;
+            await Frames(2);
+            Check("place_dirt", ed.GetBlock(sx, py + 1, sz - 1) == dirt, $"block {ed.GetBlock(sx, py + 1, sz - 1)}");
+            Check("place_consumed", inv[0].IsEmpty, $"slot0 {inv[0].Block}x{inv[0].Count}");
+            CallDeferred(nameof(Capture), "placed_block");
+
+            // 3. Placing into the player's own cell is refused.
+            inv.Add(reg.IdOf("cobblestone"), 5);
+            inv.Selected = 0;
+            Aim(new Vector3(sx + 0.5f, py + 1f, sz + 0.5f));
+            await Frames(3);
+            _input.UseHeld = true;
+            await Frames(2);
+            _input.UseHeld = false;
+            Check("no_place_inside_player", ed.GetBlock(sx, py + 1, sz) == 0 && inv[0].Count == 5, $"block {ed.GetBlock(sx, py + 1, sz)} count {inv[0].Count}");
+
+            // 4. Logs placed against a north/south face lie along Z.
+            inv.Add(log, 2);
+            inv.Selected = 1;
+            Aim(new Vector3(sx + 0.5f, py + 2.6f, sz - 1f));
+            await Frames(3);
+            _input.UseHeld = true;
+            await Frames(2);
+            _input.UseHeld = false;
+            ushort placedLog = ed.GetBlock(sx, py + 2, sz - 1);
+            Check("log_axis_z", placedLog == reg.IdOf("oak_log[z]"), $"block {(placedLog == 0 ? "air" : reg[placedLog].Name)}");
+            placedByTest.Add(new Vector3I(sx, py + 1, sz - 1));
+            placedByTest.Add(new Vector3I(sx, py + 2, sz - 1));
+
+            // 5. Unsupported sand falls and lands on the platform.
+            long landed = ed.BlocksLanded;
+            Put(sx + 2, py + 7, sz + 2, sand);
+            bool fell = await Until(() => ed.BlocksLanded > landed, 6);
+            Check("sand_falls", fell && ed.GetBlock(sx + 2, py + 1, sz + 2) == sand && ed.GetBlock(sx + 2, py + 7, sz + 2) == 0,
+                $"landed {fell}, at platform {ed.GetBlock(sx + 2, py + 1, sz + 2)}");
+            placedByTest.Add(new Vector3I(sx + 2, py + 1, sz + 2));
+
+            // 6. Creative: pick block and instant breaking.
+            inter.Creative = true;
+            inv.Infinite = true;
+            inv.Selected = 4;
+            Aim(new Vector3(sx - 1.5f, py + 1f, sz - 0.5f));
+            await Frames(3);
+            _input.PickPressed = true;
+            await Frames(2);
+            Check("creative_pick", inv.SelectedStack.Block == stone, $"selected {inv.SelectedStack.Block}");
+            broken = inter.BlocksBroken;
+            _input.AttackHeld = true;
+            await Frames(2);
+            _input.AttackHeld = false;
+            Check("creative_instant_break", inter.BlocksBroken == broken + 1 && ed.GetBlock(sx - 2, py, sz - 1) == 0,
+                $"broken {inter.BlocksBroken - broken}, block {ed.GetBlock(sx - 2, py, sz - 1)}");
+            // Creative flight: double-tap jump, hold to rise, touching down ends it.
+            var player = s.Player;
+            player.CanFly = true;
+            _input.JumpPressed = true;
+            await Frames(1);
+            _input.JumpPressed = true;
+            await Frames(1);
+            bool flying = player.Flying;
+            float y0 = player.Feet.Y;
+            _input.JumpHeld = true;
+            await Until(() => player.Feet.Y > y0 + 2f, 3);
+            _input.JumpHeld = false;
+            float rose = player.Feet.Y - y0;
+            Check("creative_flight", flying && rose > 2f, $"flying {flying}, rose {rose:0.0} m");
+            _input.Crouch = true; // descend
+            bool landed2 = await Until(() => player.OnGround, 5);
+            _input.Crouch = false;
+            Check("flight_ends_on_landing", landed2 && !player.Flying, $"on ground {landed2}, flying {player.Flying}");
+            player.CanFly = false;
+            inter.Creative = false;
+            inv.Infinite = false;
+            inv.Clear();
+            await Frames(2);
+
+            // 7. Edited columns round-trip through the region files.
+            if (s.Store == null) Check("save_round_trip", false, "no region store");
+            else
+            {
+                int unsavedBefore = s.Streamer.UnsavedColumns;
+                s.Streamer.SaveAll();
+                var reopened = new RegionStore(s.Store.Folder, reg);
+                int cx = sx >> ChunkShift, cz = (sz - 1) >> ChunkShift;
+                var col = reopened.TryLoadColumn(cx, cz);
+                bool same = col != null;
+                if (same && s.WorldData.TryGetColumn(cx, cz, out var live))
+                {
+                    for (int y = py - 1; y <= py + 8 && same; y++)
+                    for (int z = 0; z < ChunkSize && same; z++)
+                    for (int x = 0; x < ChunkSize && same; x++)
+                        same = live.GetLocal(x, y, z) == col.GetLocal(x, y, z);
+                }
+                _edit["unsaved_columns_before_save"] = unsavedBefore;
+                Check("save_round_trip", same && unsavedBefore > 0 && s.Streamer.UnsavedColumns == 0,
+                    $"loaded {col != null}, unsaved before {unsavedBefore} after {s.Streamer.UnsavedColumns}");
+            }
+
+            // Clean up so the exploration run starts from the normal terrain.
+            foreach (var p in placedByTest) ed.SetBlock(p.X, p.Y, p.Z, 0);
+            await Frames(2);
+            s.Player.Teleport(_spawnPos, 0f, -5f);
+        }
+        catch (Exception e)
+        {
+            Check("edit_test_exception", false, e.Message);
+            GD.PushError(e.ToString());
+        }
+        _input.AttackHeld = _input.UseHeld = false;
+        _editPhase = false;
+        _walkStart = _sinceSpawn;
+        _nextShot = _sinceSpawn + 2.0;
+        GD.Print($"[AutoTest] Edit test finished after {_sinceSpawn:0.0}s");
     }
 
     private void TakeShots()
@@ -221,7 +449,7 @@ public partial class AutoTest : Node
     {
         if (_finished) return;
         _finished = true;
-        if (_maxDistance < 30f && _failures.Count == 0 && _sinceSpawn > 20)
+        if (_maxDistance < 30f && _failures.Count == 0 && _sinceSpawn - _walkStart > 20)
             _failures.Add($"Player only travelled {_maxDistance:0.0} m from spawn");
 
         _frameTimes.Sort();
@@ -248,6 +476,7 @@ public partial class AutoTest : Node
             ["frozen_frames_waiting_for_terrain"] = _frozenFrames,
             ["worst_depth_below_surface_m"] = Math.Round(_belowSurfaceWorst, 2),
             ["determinism"] = _determinism,
+            ["edit_test"] = _edit,
             ["frames"] = _frameTimes.Count,
             ["avg_fps"] = avg > 0 ? Math.Round(1.0 / avg, 1) : 0,
             ["avg_frame_ms"] = Math.Round(avg * 1000, 2),

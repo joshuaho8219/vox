@@ -59,17 +59,47 @@ public sealed class BlockDefinition
     public byte LightEmission { get; internal set; }
     public int Flammability { get; internal set; }
     public bool Gravity { get; internal set; }
+
+    /// <summary>Breaks when the block below stops being solid (plants). Defaults to true for cross-rendered blocks.</summary>
+    public bool NeedsSupport { get; internal set; }
     public string CollisionShape { get; internal set; } = "full";
     public string Material { get; internal set; } = "";
     public float TemperatureConductivity { get; internal set; } = 0.5f;
     public string Placement { get; internal set; } = "";
     public IReadOnlyList<BlockDrop> Drops { get; internal set; } = new List<BlockDrop>();
 
+    /// <summary>True when blocks.json gives no "drops" list: the block drops itself (its item).</summary>
+    public bool DropsSelf { get; internal set; } = true;
+
+    /// <summary>
+    /// Name of the item this block is collected/placed as. Orientation variants (e.g. "oak_log[x]")
+    /// share their base block's item so the hotbar never fills with rotated copies.
+    /// </summary>
+    public string ItemName { get; internal set; } = "";
+
+    /// <summary>Id of the item block (the base block for variants, otherwise this block).</summary>
+    public ushort ItemBlock { get; internal set; }
+
+    /// <summary>For "axis" placement blocks: the variants used when placed along X and Z (Y uses the base block).</summary>
+    public ushort AxisX { get; internal set; }
+    public ushort AxisZ { get; internal set; }
+
+    public bool IsVariant => ItemBlock != Id;
+
     /// <summary>Texture-array layer per face, indexed by <see cref="BlockFace"/>.</summary>
-    public int[] FaceLayers { get; } = new int[6];
+    public int[] FaceLayers { get; private set; } = new int[6];
 
     /// <summary>Texture names per face (resolved to layers by the registry).</summary>
-    internal string[] FaceTextures { get; } = new string[6];
+    internal string[] FaceTextures { get; private set; } = new string[6];
+
+    internal BlockDefinition CloneAs(string name)
+    {
+        var c = (BlockDefinition)MemberwiseClone();
+        c.Name = name;
+        c.FaceLayers = new int[6];
+        c.FaceTextures = (string[])FaceTextures.Clone();
+        return c;
+    }
 
     public bool IsAir => Id == 0;
 

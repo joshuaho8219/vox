@@ -65,16 +65,31 @@ public sealed class VoxelWorldData : IBlockAccess
     /// <summary>Returns air for unloaded positions.</summary>
     public ushort GetBlock(int x, int y, int z) => TryGetBlock(x, y, z, out var id) ? id : (ushort)0;
 
-    /// <summary>Sets a block (main thread only). Returns the chunk that changed, or null.</summary>
+    /// <summary>
+    /// Sets a block (main thread only), keeping the column's height map and top chunk current and
+    /// counting the edit for persistence. Returns the chunk that changed, or null.
+    /// </summary>
     public ChunkData SetBlock(int x, int y, int z, ushort id)
     {
         if ((uint)y >= WorldHeight) return null;
         if (!TryGetColumn(x >> ChunkShift, z >> ChunkShift, out var col)) return null;
         var chunk = col.Chunks[y >> ChunkShift];
-        chunk.Set(x & ChunkMask, y & ChunkMask, z & ChunkMask, id);
+        int lx = x & ChunkMask, lz = z & ChunkMask;
+        if (chunk.Get(lx, y & ChunkMask, lz) == id) return null;
+        chunk.Set(lx, y & ChunkMask, lz, id);
         chunk.Modified = true;
+        col.Edits++;
         int cy = y >> ChunkShift;
-        if (cy > col.TopChunk) col.TopChunk = cy;
+        if (id != 0 && cy > col.TopChunk) col.TopChunk = cy;
+
+        int hi = lx | (lz << ChunkShift);
+        if (id != 0 && y > col.HeightMap[hi]) col.HeightMap[hi] = (short)y;
+        else if (id == 0 && y == col.HeightMap[hi])
+        {
+            int h = y - 1;
+            while (h > 0 && col.GetLocal(lx, h, lz) == 0) h--;
+            col.HeightMap[hi] = (short)h;
+        }
         return chunk;
     }
 
