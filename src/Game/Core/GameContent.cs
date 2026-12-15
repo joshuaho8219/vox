@@ -12,6 +12,7 @@ public static class GameContent
     public static TextureGenerator Textures { get; private set; }
     public static ItemRegistry Items { get; private set; }
     public static RecipeRegistry Recipes { get; private set; }
+    public static SmeltingRegistry Smelting { get; private set; }
 
     public static bool IsLoaded => Blocks != null;
 
@@ -22,7 +23,8 @@ public static class GameContent
         Textures = new TextureGenerator(ReadText("res://data/textures.json"));
         Items = new ItemRegistry(Blocks, ReadText("res://data/items.json"));
         Recipes = new RecipeRegistry(Items, ReadText("res://data/recipes.json"));
-        GD.Print($"[Content] {Blocks.Count} blocks, {Blocks.TextureNames.Count} block textures, {Items.Count - 1} items, {Recipes.Recipes.Count} recipes");
+        Smelting = new SmeltingRegistry(Items, ReadText("res://data/smelting.json"));
+        GD.Print($"[Content] {Blocks.Count} blocks, {Blocks.TextureNames.Count} block textures, {Items.Count - 1} items, {Recipes.Recipes.Count} recipes, {Smelting.Recipes.Count} smelting recipes");
     }
 
     public static string ReadText(string path)

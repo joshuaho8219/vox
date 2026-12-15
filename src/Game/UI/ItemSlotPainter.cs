@@ -46,7 +46,7 @@ public static class ItemSlotPainter
     }
 
     /// <summary>Tooltip lines for an item stack.</summary>
-    public static string Describe(ItemStack stack, ItemRegistry items, PrimalFrontier.Voxel.Blocks.BlockRegistry blocks)
+    public static string Describe(ItemStack stack, ItemRegistry items, PrimalFrontier.Voxel.Blocks.BlockRegistry blocks, SmeltingRegistry smelting = null)
     {
         var def = items[stack.Item];
         var sb = new System.Text.StringBuilder(def.DisplayName);
@@ -60,6 +60,20 @@ public static class ItemSlotPainter
             var b = blocks[def.Block];
             if (b.Hardness >= 0 && b.HarvestTier > 0) sb.Append($"\nNeeds a tier {b.HarvestTier} {b.HarvestTool} to collect");
             else if (b.HarvestTool.Length > 0) sb.Append($"\nBest broken with a {b.HarvestTool}");
+            if (b.IsStation) sb.Append("\nRight-click to use (crouch to place against it)");
+            if (b.LightEmission > 0) sb.Append($"\nGives light ({b.LightEmission})");
+        }
+        if (def.IsArmor)
+        {
+            sb.Append($"\nArmour · {def.ArmorSlot} · defense {def.Defense:0.#}");
+            if (def.HasDurability) sb.Append($"\nDurability {def.Durability - stack.Damage} / {def.Durability}");
+        }
+        if (smelting != null)
+        {
+            var recipe = smelting.Find(stack);
+            if (recipe != null) sb.Append($"\nSmelts into {items[recipe.Result.Item].DisplayName} ({recipe.Seconds:0.#} s)");
+            float fuel = smelting.FuelSeconds(stack);
+            if (fuel > 0) sb.Append($"\nFuel: burns {fuel:0.#} s");
         }
         return sb.ToString();
     }

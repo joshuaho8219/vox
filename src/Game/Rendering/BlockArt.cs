@@ -40,7 +40,7 @@ public sealed class BlockArt : IDisposable
     {
         if (item == 0 || _items == null) return null;
         var def = _items[item];
-        if (def.IsBlock) return Icon(def.Block);
+        if (def.IsBlock) return Icon(ShownBlock(def.Block));
         if (_itemIcons.TryGetValue(item, out var tex)) return tex;
         Image img = null;
         string overridePath = $"user://mods/items/{def.Name}.png";
@@ -69,7 +69,7 @@ public sealed class BlockArt : IDisposable
         {
             return new MeshInstance3D
             {
-                Mesh = BlockMesh(def.Block),
+                Mesh = BlockMesh(ShownBlock(def.Block)),
                 Scale = Vector3.One * size,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
             };
@@ -86,6 +86,9 @@ public sealed class BlockArt : IDisposable
             CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
         };
     }
+
+    /// <summary>Blocks with a front (furnace) are shown front-first: the variant facing south (+Z), the icon's left face.</summary>
+    private ushort ShownBlock(ushort block) => _reg.OrientFacing(block, 2);
 
     private byte[] Pixels(ushort id, BlockFace face)
     {

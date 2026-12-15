@@ -138,7 +138,8 @@ public partial class AutoTest : Node
         Drive(delta);
 
         if (_sinceSpawn >= _nextShot) TakeShots();
-        if (_sinceSpawn >= _duration + (_walkStart < double.MaxValue ? _walkStart : 0) || _sinceSpawn >= _duration + 60) Finish();
+        if (_editPhase && _sinceSpawn >= _duration + 240) Fail("The editing scenario did not finish within the time limit");
+        else if (!_editPhase && (_sinceSpawn >= _duration + (_walkStart < double.MaxValue ? _walkStart : 0) || _sinceSpawn >= _duration + 240)) Finish();
     }
 
     private void Drive(double delta)
@@ -246,6 +247,174 @@ public partial class AutoTest : Node
     }
 
     private static bool Near(double measured, double expected) => measured >= expected * 0.9 && measured <= expected + 0.35;
+
+    private async System.Threading.Tasks.Task Use()
+    {
+        _input.UseHeld = true;
+        await Frames(2);
+        _input.UseHeld = false;
+        await Frames(2);
+    }
+
+    private int HotbarSlotOf(ushort item)
+    {
+        var inv = _session.Inventory;
+        for (int i = 0; i < PlayerInventory.Size; i++)
+        {
+            if (inv[i].Item != item || inv[i].IsEmpty) continue;
+            if (i >= PlayerInventory.HotbarSize) inv.SwapWithHotbar(i, 9);
+            return i >= PlayerInventory.HotbarSize ? 9 : i;
+        }
+        return -1;
+    }
+
+    private async System.Threading.Tasks.Task RunStationTest(int sx, int py, int sz, List<Vector3I> placedByTest)
+    {
+        var s = _session;
+        var reg = GameContent.Blocks;
+        var items = GameContent.Items;
+        var ed = s.Editor;
+        var inv = s.Inventory;
+        ushort Item(string n) => items.IdOf(n);
+        // Clear the earlier checks' blocks so nothing stands between the eye and the stations.
+        ed.SetBlock(sx, py + 1, sz - 1, 0);
+        ed.SetBlock(sx, py + 2, sz - 1, 0);
+        ed.SetBlock(sx, py + 2, sz - 2, 0);
+        s.ItemEntities.Clear();
+        inv.Clear();
+        inv.SetSlot(0, new ItemStack(Item("oak_planks"), 4));
+        inv.SetSlot(1, new ItemStack(Item("cobblestone"), 16));
+        inv.SetSlot(2, new ItemStack(Item("stick"), 4));
+        inv.SetSlot(3, new ItemStack(Item("copper_ore"), 2));
+        inv.SetSlot(4, new ItemStack(Item("coal"), 3));
+        inv.SetSlot(5, new ItemStack(Item("fiber_tunic"), 1));
+
+        // Recipe book in the inventory: workbench from planks; shift-click armour to wear it.
+        s.OpenInventory();
+        await Frames(2);
+        var screen = s.InventoryScreen;
+        int cell = screen.BookCellOf("workbench");
+        bool filled = cell >= 0 && screen.ClickBook(cell, false);
+        Check("book_fills_grid", filled && screen.Crafting.Current?.Id == "workbench", $"cell {cell}, current {screen.Crafting.Current?.Id}");
+        screen.Click(InventoryScreen.Area.Output, 0, false, true);
+        Check("crafted_workbench", inv.CountOf(Item("workbench")) == 1, $"workbenches {inv.CountOf(Item("workbench"))}");
+        screen.Click(InventoryScreen.Area.Inventory, 5, false, true);
+        Check("armor_equipped", inv.Armor(1).Item == Item("fiber_tunic") && inv.TotalDefense > 0, $"body {inv.Armor(1)}, defense {inv.TotalDefense}");
+        await Frames(2);
+        await CaptureNow("inventory_armor_book");
+        s.CloseInventory();
+        await Frames(2);
+
+        // Workbench: place it, right-click to open, craft a furnace and a stone pickaxe from the book.
+        inv.Selected = HotbarSlotOf(Item("workbench"));
+        Aim(new Vector3(sx + 1.5f, py + 1f, sz - 0.5f));
+        await Frames(3);
+        await Use();
+        var benchPos = new Vector3I(sx + 1, py + 1, sz - 1);
+        Check("place_workbench", ed.GetBlock(benchPos.X, benchPos.Y, benchPos.Z) == reg.IdOf("workbench"), $"block {ed.GetBlock(benchPos.X, benchPos.Y, benchPos.Z)}");
+        placedByTest.Add(benchPos);
+        Aim(new Vector3(sx + 1.5f, py + 1.5f, sz - 0.5f));
+        await Frames(3);
+        await Use();
+        screen = s.InventoryScreen;
+        Check("workbench_opens", screen?.ScreenMode == InventoryScreen.Mode.Workbench, $"screen {screen?.ScreenMode.ToString() ?? "none"}");
+        if (screen != null)
+        {
+            screen.ClickBook(screen.BookCellOf("furnace"), false);
+            Check("book_furnace", screen.Crafting.Current?.Id == "furnace", $"current {screen.Crafting.Current?.Id}");
+            screen.Click(InventoryScreen.Area.Output, 0, false, true);
+            screen.ClickBook(screen.BookCellOf("stone_pickaxe"), false);
+            await Frames(2);
+            await CaptureNow("workbench");
+            screen.Click(InventoryScreen.Area.Output, 0, false, true);
+            Check("crafted_at_workbench", inv.CountOf(Item("furnace")) == 1 && inv.CountOf(Item("stone_pickaxe")) == 1,
+                $"furnaces {inv.CountOf(Item("furnace"))}, stone pickaxes {inv.CountOf(Item("stone_pickaxe"))}");
+            s.CloseInventory();
+        }
+        await Frames(2);
+
+        // Furnace: placed facing the player (who looks north), so its front faces south.
+        inv.Selected = HotbarSlotOf(Item("furnace"));
+        Aim(new Vector3(sx - 0.5f, py + 1f, sz - 1.5f));
+        await Frames(3);
+        await Use();
+        var furnacePos = new Vector3I(sx - 1, py + 1, sz - 2);
+        ushort fb = ed.GetBlock(furnacePos.X, furnacePos.Y, furnacePos.Z);
+        Check("furnace_faces_player", reg[fb].Station == "furnace" && reg[fb].Facing == 2, $"block {reg[fb].Name}");
+        placedByTest.Add(furnacePos);
+        Aim(new Vector3(sx - 0.5f, py + 1.5f, sz - 1.5f));
+        await Frames(3);
+        await Use();
+        screen = s.InventoryScreen;
+        Check("furnace_opens", screen?.ScreenMode == InventoryScreen.Mode.Furnace, $"screen {screen?.ScreenMode.ToString() ?? "none"}");
+        FurnaceState furnace = screen?.Furnace;
+        if (screen != null)
+        {
+            screen.Click(InventoryScreen.Area.Inventory, 3, false, true); // copper ore -> input
+            int coal = Enumerable.Range(0, PlayerInventory.Size).First(i => inv[i].Item == Item("coal"));
+            screen.Cursor = inv.TakeFromSlot(coal, 1);                     // one coal -> fuel
+            screen.Click(InventoryScreen.Area.Furnace, FurnaceState.FuelSlot, false, false);
+            Check("furnace_loaded", furnace.Input.Item == Item("copper_ore") && (furnace.IsBurning || furnace.Fuel.Item == Item("coal")),
+                $"input {furnace.Input}, fuel {furnace.Fuel}");
+            await Frames(8);
+            await CaptureNow("furnace_screen");
+            s.CloseInventory();
+        }
+        await Frames(2);
+        bool smelted = furnace != null && await Until(() => furnace.Output.Count >= 1, 16);
+        Check("smelted_copper", smelted && furnace.Output.Item == Item("copper_ingot") && s.Furnaces.Burning == 1,
+            $"output {furnace?.Output}, burning {s.Furnaces.Burning}");
+        await Frames(4);
+        await CaptureNow("furnace_lit");
+        var saved = s.Furnaces.Save();
+        Check("furnace_saved", saved.Count == 1 && saved[0].Slots.Any(x => x.Item == "copper_ingot"), $"saved {saved.Count}");
+        await Use();
+        screen = s.InventoryScreen;
+        if (screen != null)
+        {
+            screen.Click(InventoryScreen.Area.Furnace, FurnaceState.OutputSlot, false, true);
+            s.CloseInventory();
+        }
+        Check("ingot_collected", inv.CountOf(Item("copper_ingot")) >= 1, $"ingots {inv.CountOf(Item("copper_ingot"))}");
+        await Frames(2);
+
+        // Torches: crafted from the book (coal over stick), placed, lit with a real light.
+        s.OpenInventory();
+        await Frames(2);
+        screen = s.InventoryScreen;
+        screen.ClickBook(screen.BookCellOf("torch"), false);
+        screen.Click(InventoryScreen.Area.Output, 0, false, true);
+        s.CloseInventory();
+        Check("crafted_torches", inv.CountOf(Item("torch")) == 4, $"torches {inv.CountOf(Item("torch"))}");
+        inv.Selected = HotbarSlotOf(Item("torch"));
+        Aim(new Vector3(sx + 1.5f, py + 1f, sz + 1.5f));
+        await Frames(3);
+        await Use();
+        var torchPos = new Vector3I(sx + 1, py + 1, sz + 1);
+        Check("place_torch", ed.GetBlock(torchPos.X, torchPos.Y, torchPos.Z) == reg.IdOf("torch"), $"block {ed.GetBlock(torchPos.X, torchPos.Y, torchPos.Z)}");
+        placedByTest.Add(torchPos);
+        bool lit = await Until(() => s.Lights.ActiveLights >= 1, 4);
+        Check("torch_light", lit, $"emitters {s.Lights.KnownEmitters}, lights {s.Lights.ActiveLights}");
+        float time = s.Environment.TimeOfDay;
+        s.Environment.TimeOfDay = 0.0f;
+        s.Player.Yaw = 180f; // look south over the torch
+        s.Player.Pitch = -35f;
+        await Frames(10);
+        await CaptureNow("torch_night");
+        s.Environment.TimeOfDay = time;
+
+        // Breaking a furnace spills what it holds (one ore is still inside) and drops the furnace.
+        inv.Selected = HotbarSlotOf(Item("stone_pickaxe"));
+        Aim(new Vector3(sx - 0.5f, py + 1.5f, sz - 1.5f));
+        await Frames(3);
+        int entities = s.ItemEntities.Count;
+        double held = await BreakAimed(10);
+        await Frames(1); // before the 0.4 s pickup delay ends
+        Check("furnace_spills", held > 0 && !s.Furnaces.TryGet(furnacePos, out _) && s.ItemEntities.Count >= entities + 2,
+            $"held {held:0.00}, furnace entry {s.Furnaces.TryGet(furnacePos, out _)}, new entities {s.ItemEntities.Count - entities}");
+        s.ItemEntities.Clear(); // the spilled items would otherwise be collected during later checks
+        inv.Clear();
+    }
 
     private async void RunEditTest()
     {
@@ -402,6 +571,9 @@ public partial class AutoTest : Node
             Check("sand_falls", fell && ed.GetBlock(sx + 2, py + 1, sz + 2) == sand && ed.GetBlock(sx + 2, py + 7, sz + 2) == 0,
                 $"landed {fell}, at platform {ed.GetBlock(sx + 2, py + 1, sz + 2)}");
             placedByTest.Add(new Vector3I(sx + 2, py + 1, sz + 2));
+
+            // 9. Stations: recipe book, workbench, furnace, smelting, armour, torches.
+            await RunStationTest(sx, py, sz, placedByTest);
 
             // 6. Creative: pick block and instant breaking.
             inter.Creative = true;

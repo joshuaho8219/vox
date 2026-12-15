@@ -117,7 +117,14 @@ public partial class MenuTest : Node
             Input.ParseInputEvent(new InputEventAction { Action = InputSetup.Inventory, Pressed = false });
             if (session.InventoryOpen) throw new Exception("E did not close the inventory");
             if (session.Inventory.CountOf(pickaxe) != 1) _failures.Add("Catalogue shift-click did not add the pickaxe");
-            // A dropped item a few blocks away (out of pickup range) must survive save & reload.
+            // A furnace with ore, fuel and a fire, and worn armour, must survive save & reload.
+            var furnacePos = new Vector3I(marker.X, marker.Y + 1, marker.Z);
+            session.Editor.SetBlock(furnacePos.X, furnacePos.Y, furnacePos.Z, GameContent.Blocks.OrientFacing(GameContent.Blocks.IdOf("furnace"), 1));
+            var fs = session.Furnaces.GetOrCreate(furnacePos);
+            fs.Input = new ItemStack(GameContent.Items.IdOf("copper_ore"), 5);
+            fs.Fuel = new ItemStack(GameContent.Items.IdOf("coal"), 2);
+            session.Inventory.ArmorSlot(0) = new ItemStack(GameContent.Items.IdOf("copper_helmet"), 1);
+                        // A dropped item a few blocks away (out of pickup range) must survive save & reload.
             session.ItemEntities.Spawn(new ItemStack(GameContent.Items.IdOf("flint"), 3),
                 new System.Numerics.Vector3(feet.X + 6, feet.Y + 4, feet.Z), System.Numerics.Vector3.Zero, 60);
             await Frames(10);
@@ -161,6 +168,12 @@ public partial class MenuTest : Node
             foreach (var en in session.ItemEntities.Entities)
                 if (en.Stack.Item == GameContent.Items.IdOf("flint") && en.Stack.Count == 3) flintFound = true;
             if (!flintFound) _failures.Add($"Dropped item not persisted ({session.ItemEntities.Count} entities)");
+            var furnaceBlock = GameContent.Blocks[session.WorldData.GetBlock(furnacePos.X, furnacePos.Y, furnacePos.Z)];
+            if (furnaceBlock.Station != "furnace" || furnaceBlock.Facing != 1) _failures.Add($"Furnace block not persisted ({furnaceBlock.Name})");
+            if (!session.Furnaces.TryGet(furnacePos, out var fsBack) || fsBack.Input.Item != GameContent.Items.IdOf("copper_ore")
+                || !(fsBack.IsBurning || fsBack.Fuel.Count == 2))
+                _failures.Add("Furnace contents not persisted");
+            if (session.Inventory.Armor(0).Item != GameContent.Items.IdOf("copper_helmet")) _failures.Add("Worn armour not persisted");
             GD.Print($"[MenuTest] Reopened world: block at {marker} = {GameContent.Blocks[found].Name}, mode {session.Info.GameMode}, slot {session.Inventory.Selected + 1}");
             await Shot("reopened_world");
             session.SetPaused(true);

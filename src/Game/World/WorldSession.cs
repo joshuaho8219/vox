@@ -52,6 +52,8 @@ public partial class WorldSession : Node3D
     public ItemEntityManager ItemEntities { get; private set; }
     public InventoryScreen InventoryScreen { get; private set; }
     public HeldItem HeldItem { get; private set; }
+    public FurnaceManager Furnaces { get; private set; }
+    public LightEmitters Lights { get; private set; }
     public bool InventoryOpen => InventoryScreen != null;
     private ItemRegistry _items;
     public RegionStore Store { get; private set; }
@@ -125,12 +127,20 @@ public partial class WorldSession : Node3D
         ItemEntities = new ItemEntityManager { Name = "ItemEntities" };
         ItemEntities.Init(WorldData, _registry, _items, Art, Player, Inventory);
         AddChild(ItemEntities);
+        Furnaces = new FurnaceManager { Name = "Furnaces" };
+        Furnaces.Init(GameContent.Smelting, _items, _registry, WorldData, () => Player.Position);
+        AddChild(Furnaces);
+        Lights = new LightEmitters { Name = "Lights" };
+        Lights.Init(WorldData, _registry, () => Player.Position);
+        AddChild(Lights);
         LoadInventory();
 
         Interaction = new BlockInteraction { Name = "Interaction", Enabled = false };
         Interaction.Init(Editor, Player, Inventory, _registry, _items, Art, Creative);
         Interaction.DropSink = (stack, pos) => ItemEntities.SpawnFromBlock(stack, pos.X, pos.Y, pos.Z);
         Interaction.ToolBroke += item => Hud.ShowMessage($"Your {_items[item].DisplayName} broke", 2.5);
+        Interaction.StationUsed += OpenStation;
+        Interaction.BlockBroken += OnBlockBroken;
         AddChild(Interaction);
 
         HeldItem = new HeldItem { Name = "HeldItem" };
@@ -381,6 +391,7 @@ public partial class WorldSession : Node3D
             Player.ProcessMode = ProcessModeEnum.Disabled;
             Interaction.ProcessMode = ProcessModeEnum.Disabled;
             Editor.ProcessMode = ProcessModeEnum.Disabled;
+            Furnaces.ProcessMode = ProcessModeEnum.Disabled;
             Environment.TimeFrozen = true;
         }
         else
@@ -393,6 +404,7 @@ public partial class WorldSession : Node3D
             Interaction.ProcessMode = ProcessModeEnum.Inherit;
             Interaction.Enabled = true;
             Editor.ProcessMode = ProcessModeEnum.Inherit;
+            Furnaces.ProcessMode = ProcessModeEnum.Inherit;
             Environment.TimeFrozen = false;
         }
     }
@@ -454,6 +466,9 @@ public partial class WorldSession : Node3D
                 if (_items.TryGet(CreativeHotbar[i], out var def))
                     Inventory.SetSlot(i, new ItemStack(def.Id, def.MaxStack));
         Inventory.Selected = Info.SelectedSlot;
+        var missingFurnace = new List<string>();
+        Furnaces.Load(Info.Furnaces, missingFurnace);
+        foreach (var m in missingFurnace) GD.PushWarning($"[World] Furnace item '{m}' no longer exists; dropped");
         foreach (var d in Info.DroppedItems)
         {
             if (!_items.TryGet(d.Item, out var def) || d.Count <= 0) continue;
@@ -466,6 +481,7 @@ public partial class WorldSession : Node3D
         Info.Inventory = InventoryPersistence.Save(Inventory);
         Info.Hotbar = null;
         Info.SelectedSlot = Inventory.Selected;
+        Info.Furnaces = Furnaces.Save();
         Info.DroppedItems.Clear();
         foreach (var e in ItemEntities.Entities)
         {
@@ -480,10 +496,26 @@ public partial class WorldSession : Node3D
 
     // ------------------------------------------------------------ inventory screen and dropping
 
-    public void OpenInventory()
+    public void OpenInventory() => OpenScreen(InventoryScreen.Mode.Inventory, null);
+
+    /// <summary>Opens a station's screen (right-click on a workbench or furnace).</summary>
+    public void OpenStation(ushort block, Vector3I pos)
+    {
+        switch (_registry[block].Station)
+        {
+            case "workbench":
+                OpenScreen(InventoryScreen.Mode.Workbench, null);
+                break;
+            case "furnace":
+                OpenScreen(InventoryScreen.Mode.Furnace, Furnaces.GetOrCreate(pos));
+                break;
+        }
+    }
+
+    private void OpenScreen(InventoryScreen.Mode mode, FurnaceState furnace)
     {
         if (InventoryOpen || Paused || State != SessionState.Playing) return;
-        InventoryScreen = new InventoryScreen(Inventory, _items, _registry, GameContent.Recipes, Art, Creative, ThrowStack);
+        InventoryScreen = new InventoryScreen(Inventory, _items, _registry, GameContent.Recipes, GameContent.Smelting, Art, Creative, ThrowStack, mode, furnace);
         _ui.AddChild(InventoryScreen);
         Input.MouseMode = Input.MouseModeEnum.Visible;
         _keyboard.Enabled = false;
@@ -499,6 +531,15 @@ public partial class WorldSession : Node3D
         if (!IsAutomated) Input.MouseMode = Input.MouseModeEnum.Captured;
         _keyboard.Enabled = !IsAutomated;
         Interaction.Enabled = true;
+        Interaction.LatchUse();
+    }
+
+    /// <summary>A broken furnace spills what it held.</summary>
+    private void OnBlockBroken(ushort block, Vector3I pos)
+    {
+        if (_registry[block].Station != "furnace") return;
+        foreach (var stack in Furnaces.Remove(pos))
+            ItemEntities.SpawnFromBlock(stack, pos.X, pos.Y, pos.Z);
     }
 
     /// <summary>Throws a stack forward from the player (Q, or clicking outside the inventory panel).</summary>
@@ -605,7 +646,8 @@ public partial class WorldSession : Node3D
         sb.AppendLine($"Streaming: gen {Streamer.GenInFlight} / mesh {Streamer.MeshInFlight} in flight, {Streamer.PendingUploads} uploads queued, {Streamer.WorkerThreads} threads");
         sb.AppendLine($"Timing: column gen {Streamer.AvgGenMs:0.0} ms  chunk mesh {Streamer.AvgMeshMs:0.00} ms  render distance {Streamer.RenderDistance}  scale {GetViewport().Scaling3DScale:0.00}");
         sb.AppendLine($"Voxel data ≈ {WorldData.EstimateMemoryBytes() / 1048576.0:0} MB");
-        sb.AppendLine($"Items: {ItemEntities.Count} dropped in world, {ItemEntities.PickedUp} picked up; holding {Inventory.SelectedItem?.Name ?? "nothing"}");
+        sb.AppendLine($"Items: {ItemEntities.Count} dropped in world, {ItemEntities.PickedUp} picked up; holding {Inventory.SelectedItem?.Name ?? "nothing"}  defense {Inventory.TotalDefense:0.#}");
+        sb.AppendLine($"Furnaces: {Furnaces.Furnaces.Count} ({Furnaces.Burning} burning, {Furnaces.ItemsSmelted} items smelted)   light emitters {Lights.KnownEmitters} nearby, {Lights.ActiveLights} lights");
         sb.AppendLine($"Mode {Info.GameMode}{(Player.Flying ? " (flying)" : "")}   edits {Editor.TotalEdits}  broken {Interaction.BlocksBroken}  placed {Interaction.BlocksPlaced}  falling {Editor.FallingCount}  updates queued {Editor.Updates.Pending}");
         sb.AppendLine(Store == null
             ? "Saving disabled for this world"

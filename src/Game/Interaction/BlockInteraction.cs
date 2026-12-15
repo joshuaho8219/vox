@@ -52,11 +52,20 @@ public partial class BlockInteraction : Node3D
     /// <summary>Raised for every swing of the arm (break, place, and periodically while mining).</summary>
     public event Action Swung;
 
+    /// <summary>Raised when the player uses (right-clicks) a station block such as a workbench (block id, position).</summary>
+    public event Action<ushort, Vector3I> StationUsed;
+
     /// <summary>Receives harvested drops (stack, block position). Survival only.</summary>
     public Action<ItemStack, Vector3I> DropSink { get; set; }
 
     public bool IsBreaking => BreakProgress > 0f;
     private float _swingTimer;
+    // Set after using a station until the use button is released, so the click that opened (or
+    // closed) a screen never places a block.
+    private bool _useLatched;
+
+    /// <summary>Require the use button to be released before it acts again (after closing a screen).</summary>
+    public void LatchUse() => _useLatched = true;
 
     public void Init(WorldEditor editor, PlayerController player, PlayerInventory inventory, BlockRegistry reg, ItemRegistry items, BlockArt art, bool creative)
     {
@@ -120,9 +129,19 @@ public partial class BlockInteraction : Node3D
 
         if (input.UseHeld)
         {
-            if (_placeCooldown <= 0f && TryPlace(hit)) _placeCooldown = PlaceRepeat;
+            // Using a station (not while crouching: crouch + right click places against it instead).
+            if (_reg[hit.Block].IsStation && !_player.Crouching)
+            {
+                if (!_useLatched) StationUsed?.Invoke(hit.Block, pos);
+                _useLatched = true;
+            }
+            else if (!_useLatched && _placeCooldown <= 0f && TryPlace(hit)) _placeCooldown = PlaceRepeat;
         }
-        else _placeCooldown = 0f;
+        else
+        {
+            _placeCooldown = 0f;
+            _useLatched = false;
+        }
 
         if (input.PickPressed) Pick(hit.Block);
     }
@@ -237,6 +256,8 @@ public partial class BlockInteraction : Node3D
         if (existing == item) return false;
 
         ushort place = _reg.OrientForPlacement(item, axis);
+        // Blocks with a front (furnace) face the player.
+        place = _reg.OrientFacing(place, (LookFacing(_player.Yaw) + 2) % 4);
         var def = _reg[place];
         if (def.NeedsSupport && (!_editor.TryGetBlock(px, py - 1, pz, out ushort below) || !_reg.SolidOf[below])) return false;
         if (_reg.SolidOf[place])
@@ -252,6 +273,9 @@ public partial class BlockInteraction : Node3D
         BlockPlaced?.Invoke(place, new Vector3I(px, py, pz));
         return true;
     }
+
+    /// <summary>Horizontal direction the player looks toward: 0 = north (-Z), 1 = east, 2 = south, 3 = west.</summary>
+    public static int LookFacing(float yaw) => (int)MathF.Round(Mathf.Wrap(-yaw, 0f, 360f) / 90f) % 4;
 
     private void Pick(ushort id)
     {

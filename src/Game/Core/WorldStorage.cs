@@ -12,7 +12,7 @@ public sealed class WorldInfo
 {
     public const string Survival = "Survival";
     public const string Creative = "Creative";
-    public const int CurrentFormat = 3;
+    public const int CurrentFormat = 4;
 
     /// <summary>1 = Phase 1 (metadata only); 2 = hotbar + region files; 3 = 40-slot inventory and dropped items.</summary>
     public int FormatVersion { get; set; } = CurrentFormat;
@@ -42,6 +42,8 @@ public sealed class WorldInfo
     public List<SavedStack> Hotbar { get; set; }
 
     public List<SavedItemEntity> DroppedItems { get; set; } = new();
+    /// <summary>Furnaces with items or a fire (format 4).</summary>
+    public List<SavedFurnace> Furnaces { get; set; } = new();
     public int SelectedSlot { get; set; }
 
     [System.Text.Json.Serialization.JsonIgnore]
@@ -50,6 +52,17 @@ public sealed class WorldInfo
     /// <summary>Folder name under user://worlds (not serialized).</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public string Folder { get; set; } = "";
+}
+
+public sealed class SavedFurnace
+{
+    public int X { get; set; }
+    public int Y { get; set; }
+    public int Z { get; set; }
+    public List<SavedStack> Slots { get; set; } = new();
+    public float BurnLeft { get; set; }
+    public float BurnTotal { get; set; }
+    public float Progress { get; set; }
 }
 
 public sealed class SavedItemEntity
