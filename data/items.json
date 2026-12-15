@@ -1,10 +1,12 @@
 {
-  "_comment": "Non-block items. Every block (except air and liquids) also gets an item with the block's name automatically. Icons are drawn procedurally by ItemIconGenerator from 'icon' (shape + colours); a 32x32 PNG at user://mods/items/<name>.png overrides it. Tool tiers: 0 = hand, 1 = flint, 2 = copper, 3 = bronze (later eras).",
+  "_comment": "Non-block items. Every block (except air and liquids) also gets an item with the block's name automatically. Icons are drawn procedurally by ItemIconGenerator from 'icon' (shape + colours); a 32x32 PNG at user://mods/items/<name>.png overrides it. Tool tiers: 0 = hand, 1 = flint/stone, 2 = copper, 3 = bronze (later eras).",
   "items": [
     { "name": "stick", "displayName": "Stick", "maxStack": 64, "icon": { "shape": "stick", "colors": ["#4c3420", "#7a5638", "#9b7a4c"] } },
     { "name": "flint", "displayName": "Flint", "maxStack": 64, "icon": { "shape": "shard", "colors": ["#1f2124", "#3a3d42", "#5c6067", "#8a8f97"] } },
     { "name": "plant_fiber", "displayName": "Plant Fiber", "maxStack": 64, "icon": { "shape": "fiber", "colors": ["#2f4a1d", "#4d7a2e", "#79a84a"] } },
-    { "name": "coal", "displayName": "Coal", "maxStack": 64, "icon": { "shape": "lump", "colors": ["#0f0f11", "#1f1f23", "#34343a", "#52525a"] } },
+    { "name": "coal", "displayName": "Coal", "tags": ["coals"], "maxStack": 64, "icon": { "shape": "lump", "colors": ["#0f0f11", "#1f1f23", "#34343a", "#52525a"] } },
+    { "name": "charcoal", "displayName": "Charcoal", "tags": ["coals"], "maxStack": 64, "icon": { "shape": "lump", "colors": ["#1a1410", "#2e241c", "#46382b", "#5e4c3a"] } },
+    { "name": "copper_ingot", "displayName": "Copper Ingot", "maxStack": 64, "icon": { "shape": "ingot", "colors": ["#6e3c1e", "#a05a30", "#c97c48", "#e8a070", "#f6c69a"] } },
 
     { "name": "flint_pickaxe", "displayName": "Flint Pickaxe", "tool": "pickaxe", "tier": 1, "durability": 64, "speed": 2.5,
       "icon": { "shape": "pickaxe", "colors": ["#1f2124", "#3a3d42", "#5c6067", "#8a8f97"], "handle": ["#4c3420", "#7a5638", "#9b7a4c"], "binding": "#79a84a" } },
@@ -13,11 +15,27 @@
     { "name": "flint_shovel", "displayName": "Flint Spade", "tool": "shovel", "tier": 1, "durability": 64, "speed": 2.5,
       "icon": { "shape": "shovel", "colors": ["#1f2124", "#3a3d42", "#5c6067", "#8a8f97"], "handle": ["#4c3420", "#7a5638", "#9b7a4c"], "binding": "#79a84a" } },
 
+    { "name": "stone_pickaxe", "displayName": "Stone Pickaxe", "tool": "pickaxe", "tier": 1, "durability": 128, "speed": 3.0,
+      "icon": { "shape": "pickaxe", "colors": ["#3e4045", "#55585e", "#6b6e74", "#81848a", "#989ba0"], "handle": ["#4c3420", "#7a5638", "#9b7a4c"] } },
+    { "name": "stone_axe", "displayName": "Stone Axe", "tool": "axe", "tier": 1, "durability": 128, "speed": 3.0,
+      "icon": { "shape": "axe", "colors": ["#3e4045", "#55585e", "#6b6e74", "#81848a", "#989ba0"], "handle": ["#4c3420", "#7a5638", "#9b7a4c"] } },
+    { "name": "stone_shovel", "displayName": "Stone Shovel", "tool": "shovel", "tier": 1, "durability": 128, "speed": 3.0,
+      "icon": { "shape": "shovel", "colors": ["#3e4045", "#55585e", "#6b6e74", "#81848a", "#989ba0"], "handle": ["#4c3420", "#7a5638", "#9b7a4c"] } },
+
     { "name": "copper_pickaxe", "displayName": "Copper Pickaxe", "tool": "pickaxe", "tier": 2, "durability": 192, "speed": 4.0,
       "icon": { "shape": "pickaxe", "colors": ["#6e3c1e", "#a05a30", "#c97c48", "#e8a070"], "handle": ["#4c3420", "#7a5638", "#9b7a4c"] } },
     { "name": "copper_axe", "displayName": "Copper Axe", "tool": "axe", "tier": 2, "durability": 192, "speed": 4.0,
       "icon": { "shape": "axe", "colors": ["#6e3c1e", "#a05a30", "#c97c48", "#e8a070"], "handle": ["#4c3420", "#7a5638", "#9b7a4c"] } },
     { "name": "copper_shovel", "displayName": "Copper Shovel", "tool": "shovel", "tier": 2, "durability": 192, "speed": 4.0,
-      "icon": { "shape": "shovel", "colors": ["#6e3c1e", "#a05a30", "#c97c48", "#e8a070"], "handle": ["#4c3420", "#7a5638", "#9b7a4c"] } }
+      "icon": { "shape": "shovel", "colors": ["#6e3c1e", "#a05a30", "#c97c48", "#e8a070"], "handle": ["#4c3420", "#7a5638", "#9b7a4c"] } },
+
+    { "name": "fiber_hood", "displayName": "Woven Fiber Hood", "durability": 40, "armor": { "slot": "head", "defense": 1 }, "icon": { "shape": "helmet", "colors": ["#2f4a1d", "#3e5e26", "#4d7a2e", "#62913b", "#79a84a"] } },
+    { "name": "fiber_tunic", "displayName": "Woven Fiber Tunic", "durability": 40, "armor": { "slot": "body", "defense": 2 }, "icon": { "shape": "chestplate", "colors": ["#2f4a1d", "#3e5e26", "#4d7a2e", "#62913b", "#79a84a"] } },
+    { "name": "fiber_leggings", "displayName": "Woven Fiber Leggings", "durability": 40, "armor": { "slot": "legs", "defense": 1.5 }, "icon": { "shape": "leggings", "colors": ["#2f4a1d", "#3e5e26", "#4d7a2e", "#62913b", "#79a84a"] } },
+    { "name": "fiber_sandals", "displayName": "Woven Fiber Sandals", "durability": 40, "armor": { "slot": "feet", "defense": 1 }, "icon": { "shape": "boots", "colors": ["#2f4a1d", "#3e5e26", "#4d7a2e", "#62913b", "#79a84a"] } },
+    { "name": "copper_helmet", "displayName": "Copper Helmet", "durability": 160, "armor": { "slot": "head", "defense": 2 }, "icon": { "shape": "helmet", "colors": ["#6e3c1e", "#a05a30", "#c97c48", "#e8a070"] } },
+    { "name": "copper_chestplate", "displayName": "Copper Chestplate", "durability": 160, "armor": { "slot": "body", "defense": 5 }, "icon": { "shape": "chestplate", "colors": ["#6e3c1e", "#a05a30", "#c97c48", "#e8a070"] } },
+    { "name": "copper_leggings", "displayName": "Copper Leggings", "durability": 160, "armor": { "slot": "legs", "defense": 4 }, "icon": { "shape": "leggings", "colors": ["#6e3c1e", "#a05a30", "#c97c48", "#e8a070"] } },
+    { "name": "copper_boots", "displayName": "Copper Boots", "durability": 160, "armor": { "slot": "feet", "defense": 2 }, "icon": { "shape": "boots", "colors": ["#6e3c1e", "#a05a30", "#c97c48", "#e8a070"] } }
   ]
 }

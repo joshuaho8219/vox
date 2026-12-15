@@ -65,6 +65,7 @@ public sealed class BlockRegistry
             def.ItemName = def.Name;
             def.ItemBlock = def.Id;
             if (def.Placement == "axis") AddAxisVariants(def);
+            else if (def.Placement == "facing") AddFacingVariants(def);
         }
 
         foreach (var def in _blocks)
@@ -148,6 +149,38 @@ public sealed class BlockRegistry
         baseDef.AxisZ = z.Id;
     }
 
+    private static readonly BlockFace[] Horizontal = { BlockFace.NegZ, BlockFace.PosX, BlockFace.PosZ, BlockFace.NegX };
+    private static readonly string[] FacingSuffix = { "", "[e]", "[s]", "[w]" };
+
+    /// <summary>
+    /// Blocks with a front (furnace) get three generated variants so the front can face east, south
+    /// or west; the base block faces north. Side faces rotate with the front.
+    /// </summary>
+    private void AddFacingVariants(BlockDefinition baseDef)
+    {
+        var variants = new ushort[4];
+        variants[0] = baseDef.Id;
+        for (int d = 1; d < 4; d++)
+        {
+            var v = baseDef.CloneAs(baseDef.Name + FacingSuffix[d]);
+            for (int i = 0; i < 4; i++)
+                v.FaceTextures[(int)Horizontal[(i + d) % 4]] = baseDef.FaceTextures[(int)Horizontal[i]];
+            v.Facing = d;
+            Register(v);
+            v.ItemName = baseDef.Name;
+            v.ItemBlock = baseDef.Id;
+            variants[d] = v.Id;
+        }
+        foreach (ushort id in variants) _blocks[id].FacingVariants = variants;
+    }
+
+    /// <summary>The block to place so its front faces <paramref name="facing"/> (0..3); unchanged for other blocks.</summary>
+    public ushort OrientFacing(ushort itemBlock, int facing)
+    {
+        var def = _blocks[itemBlock];
+        return def.FacingVariants == null ? itemBlock : def.FacingVariants[((facing % 4) + 4) % 4];
+    }
+
     /// <summary>The block to place for an item block when the player clicks a face with this normal axis (0=x,1=y,2=z).</summary>
     public ushort OrientForPlacement(ushort itemBlock, int axis)
     {
@@ -190,6 +223,7 @@ public sealed class BlockRegistry
         def.Material = Str(el, "material", "");
         def.TemperatureConductivity = Float(el, "temperatureConductivity", 0.5f);
         def.Placement = Str(el, "placement", "");
+        def.Station = Str(el, "station", "");
         def.HasItem = Bool(el, "item", def.Render is not (BlockRenderType.None or BlockRenderType.Liquid));
         if (el.TryGetProperty("tags", out var tags) && tags.ValueKind == JsonValueKind.Array)
         {
@@ -223,7 +257,7 @@ public sealed class BlockRegistry
             def.FaceTextures[(int)BlockFace.PosX] = Str(tex, "east", side);
             def.FaceTextures[(int)BlockFace.NegX] = Str(tex, "west", side);
             def.FaceTextures[(int)BlockFace.PosZ] = Str(tex, "south", side);
-            def.FaceTextures[(int)BlockFace.NegZ] = Str(tex, "north", side);
+            def.FaceTextures[(int)BlockFace.NegZ] = Str(tex, "north", Str(tex, "front", side));
             def.FaceTextures[(int)BlockFace.PosY] = top;
             def.FaceTextures[(int)BlockFace.NegY] = bottom;
         }

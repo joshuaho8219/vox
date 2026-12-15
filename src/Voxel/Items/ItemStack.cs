@@ -84,4 +84,35 @@ public static class SlotOps
         }
         else (slot, cursor) = (cursor, slot);
     }
+
+    /// <summary>
+    /// A slot that only accepts some items (armour slots, furnace fuel). Taking out always works;
+    /// putting in or swapping is refused when the carried stack is not accepted.
+    /// </summary>
+    public static void ClickFiltered(ref ItemStack slot, ref ItemStack cursor, bool rightButton, ItemRegistry items, Func<ItemStack, bool> accepts)
+    {
+        if (!cursor.IsEmpty && !accepts(cursor)) return;
+        Click(ref slot, ref cursor, rightButton, items);
+    }
+
+    /// <summary>
+    /// An output slot (furnace result): items can only be taken. The whole stack is picked up, or
+    /// merged into a matching carried stack as far as it fits. Right click takes half.
+    /// </summary>
+    public static void ClickTakeOnly(ref ItemStack slot, ref ItemStack cursor, bool rightButton, ItemRegistry items)
+    {
+        if (slot.IsEmpty) return;
+        int want = rightButton ? (slot.Count + 1) / 2 : slot.Count;
+        if (cursor.IsEmpty)
+        {
+            cursor = slot.WithCount(want);
+            slot = slot.WithCount(slot.Count - want);
+            return;
+        }
+        if (!cursor.CanMergeWith(slot)) return;
+        int move = Math.Min(want, items[cursor.Item].MaxStack - cursor.Count);
+        if (move <= 0) return;
+        cursor = cursor.WithCount(cursor.Count + move);
+        slot = slot.WithCount(slot.Count - move);
+    }
 }

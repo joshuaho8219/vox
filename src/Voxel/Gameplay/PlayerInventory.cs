@@ -4,7 +4,8 @@ using PrimalFrontier.Voxel.Items;
 namespace PrimalFrontier.Voxel.Gameplay;
 
 /// <summary>
-/// The player's 40 slots: 0–9 are the hotbar, 10–39 the main inventory (three rows of ten).
+/// The player's 40 slots: 0–9 are the hotbar, 10–39 the main inventory (three rows of ten), plus four
+/// armour slots (head, body, legs, feet) addressed as <see cref="Size"/> + 0..3 in saves.
 /// In <see cref="Infinite"/> mode (Creative) placing never consumes items and tools never wear.
 /// </summary>
 public sealed class PlayerInventory
@@ -13,7 +14,10 @@ public sealed class PlayerInventory
     public const int MainRows = 3;
     public const int Size = HotbarSize * (1 + MainRows);
 
+    public const int ArmorSlots = 4;
+
     private readonly ItemStack[] _slots = new ItemStack[Size];
+    private readonly ItemStack[] _armor = new ItemStack[ArmorSlots];
     private readonly ItemRegistry _items;
     private int _selected;
 
@@ -46,6 +50,68 @@ public sealed class PlayerInventory
 
     public void NotifyChanged() => Changed?.Invoke();
 
+    // ------------------------------------------------------------------ armour
+
+    /// <summary>The armour slot for an equipment slot (Head = 0 … Feet = 3).</summary>
+    public static int ArmorIndex(EquipSlot slot) => (int)slot - 1;
+
+    public ItemStack Armor(int index) => _armor[index];
+
+    /// <summary>Direct access for UI clicks; use <see cref="CanWear"/> as the filter.</summary>
+    public ref ItemStack ArmorSlot(int index) => ref _armor[index];
+
+    /// <summary>True if the stack is armour for this armour slot index.</summary>
+    public bool CanWear(int armorIndex, in ItemStack stack) =>
+        !stack.IsEmpty && _items[stack.Item].IsArmor && ArmorIndex(_items[stack.Item].ArmorSlot) == armorIndex;
+
+    /// <summary>Total defense of the worn armour.</summary>
+    public float TotalDefense
+    {
+        get
+        {
+            float d = 0;
+            foreach (var a in _armor) if (!a.IsEmpty) d += _items[a.Item].Defense;
+            return d;
+        }
+    }
+
+    /// <summary>Shift-click on an armour item: wears it in its slot if that slot is free. Returns true if equipped.</summary>
+    public bool TryEquip(int slot)
+    {
+        var stack = _slots[slot];
+        if (stack.IsEmpty || !_items[stack.Item].IsArmor) return false;
+        int a = ArmorIndex(_items[stack.Item].ArmorSlot);
+        if (!_armor[a].IsEmpty) return false;
+        _armor[a] = stack;
+        _slots[slot] = ItemStack.Empty;
+        Changed?.Invoke();
+        return true;
+    }
+
+    /// <summary>Shift-click on a worn piece: moves it back into the inventory if there is room.</summary>
+    public bool Unequip(int armorIndex)
+    {
+        var stack = _armor[armorIndex];
+        if (stack.IsEmpty) return false;
+        var left = AddRange(stack, 0, Size);
+        _armor[armorIndex] = left;
+        Changed?.Invoke();
+        return left.IsEmpty;
+    }
+
+    /// <summary>Sets a slot by save index (0..39 storage, 40..43 armour).</summary>
+    public void SetSaved(int index, ItemStack stack)
+    {
+        if (index >= Size) _armor[index - Size] = stack;
+        else _slots[index] = stack;
+        Changed?.Invoke();
+    }
+
+    /// <summary>Any slot by save index (0..39 storage, 40..43 armour).</summary>
+    public ItemStack GetSaved(int index) => index >= Size ? _armor[index - Size] : _slots[index];
+
+    public const int SavedSlotCount = Size + ArmorSlots;
+
     public void SetSlot(int slot, ItemStack stack)
     {
         if (stack.IsEmpty) _slots[slot] = ItemStack.Empty;
@@ -56,6 +122,7 @@ public sealed class PlayerInventory
     public void Clear()
     {
         Array.Clear(_slots);
+        Array.Clear(_armor);
         Changed?.Invoke();
     }
 

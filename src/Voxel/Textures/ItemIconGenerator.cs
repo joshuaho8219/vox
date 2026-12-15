@@ -143,6 +143,23 @@ public static class ItemIconGenerator
                     }
                 }
                 break;
+            case "ingot":
+                FillPolygon(c, new[] { (4f, 19f), (10f, 12f), (28f, 12f), (28f, 18f), (22f, 25f), (4f, 25f) }, head, seed);
+                Line(c, 10, 12.6f, 27.5f, 12.6f, 1.2f, head, head.Length - 1); // lit top edge
+                break;
+            case "helmet":
+                FillPolygon(c, new[] { (6f, 22f), (7f, 12f), (12f, 6f), (20f, 6f), (25f, 12f), (26f, 22f), (21f, 22f), (21f, 16f), (11f, 16f), (11f, 22f) }, head, seed);
+                break;
+            case "chestplate":
+                FillPolygon(c, new[] { (4f, 7f), (11f, 4f), (13f, 8f), (19f, 8f), (21f, 4f), (28f, 7f), (26f, 14f), (23f, 13f), (23f, 28f), (9f, 28f), (9f, 13f), (6f, 14f) }, head, seed);
+                break;
+            case "leggings":
+                FillPolygon(c, new[] { (8f, 4f), (24f, 4f), (25f, 28f), (19f, 28f), (17f, 12f), (15f, 12f), (13f, 28f), (7f, 28f) }, head, seed);
+                break;
+            case "boots":
+                FillPolygon(c, new[] { (5f, 10f), (11f, 10f), (11f, 21f), (15f, 22f), (15f, 27f), (3f, 27f), (4f, 21f) }, head, seed);
+                FillPolygon(c, new[] { (18f, 10f), (24f, 10f), (24f, 21f), (28f, 22f), (28f, 27f), (16f, 27f), (17f, 21f) }, head, seed + 1);
+                break;
             default: // lump
                 FillPolygon(c, new[] { (7f, 16f), (10f, 8f), (18f, 5f), (25f, 9f), (27f, 18f), (22f, 26f), (12f, 26f) }, head, seed);
                 break;

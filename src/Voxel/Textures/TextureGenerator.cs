@@ -133,6 +133,10 @@ public sealed class TextureGenerator
             case "flower": Flower(ctx, img); break;
             case "shrub": Shrub(ctx, img); break;
             case "ore": Ore(ctx, img); break;
+            case "workbench_top": WorkbenchTop(ctx, img); break;
+            case "workbench_side": WorkbenchSide(ctx, img); break;
+            case "furnace_front": FurnaceFront(ctx, img); break;
+            case "torch": Torch(ctx, img); break;
             default: Noise(ctx, img); break;
         }
         return img.Pixels;
@@ -628,6 +632,110 @@ public sealed class TextureGenerator
                 img.Set(x + 1, y, c.Pal2(c.Rng.Range(0.0f, 0.5f)));
                 img.Set(x, y + 1, c.Pal(0.0f));
             }
+        }
+    }
+
+    /// <summary>Planks with a dark frame and a cross of clamping battens: the workbench surface.</summary>
+    private static void WorkbenchTop(Ctx c, Canvas img)
+    {
+        Planks(c, img);
+        int n = c.Size;
+        for (int i = 0; i < n; i++)
+        {
+            for (int k = 0; k < 2; k++)
+            {
+                img.Set(i, k, c.Pal2(0.1f));
+                img.Set(i, n - 1 - k, c.Pal2(0.1f));
+                img.Set(k, i, c.Pal2(0.1f));
+                img.Set(n - 1 - k, i, c.Pal2(0.1f));
+            }
+        }
+        // A carved grid (3x3 crafting) inside the frame.
+        for (int i = 4; i < n - 4; i++)
+        {
+            foreach (int g in new[] { n / 3, 2 * n / 3 })
+            {
+                img.Set(i, g, c.Pal(0.05f));
+                img.Set(g, i, c.Pal(0.05f));
+            }
+        }
+        // Iron corner brackets.
+        foreach (var (cx, cy) in new[] { (2, 2), (n - 5, 2), (2, n - 5), (n - 5, n - 5) })
+            for (int y = 0; y < 3; y++)
+            for (int x = 0; x < 3; x++)
+                img.Set(cx + x, cy + y, c.Pal2(x == 1 && y == 1 ? 0.95f : 0.6f));
+    }
+
+    /// <summary>Plank side with two legs and a cross rail.</summary>
+    private static void WorkbenchSide(Ctx c, Canvas img)
+    {
+        Planks(c, img);
+        int n = c.Size;
+        for (int y = 0; y < n; y++)
+        for (int x = 0; x < n; x++)
+        {
+            bool top = y < 4;
+            bool leg = x < 4 || x >= n - 4;
+            bool rail = y >= n / 2 && y < n / 2 + 3;
+            if (top) img.Set(x, y, c.Pal(y == 0 ? 0.95f : 0.75f - y * 0.1f));
+            else if (leg) img.Set(x, y, c.Pal(x == 0 || x == n - 1 ? 0.05f : 0.55f + c.Pixel(x, y) * 0.2f));
+            else if (rail) img.Set(x, y, c.Pal(y == n / 2 ? 0.8f : 0.45f));
+            else
+            {
+                // Shadowed underside between the legs: hang a saw silhouette for character.
+                img.Set(x, y, c.Pal(0.12f + c.Pixel(x, y) * 0.1f));
+            }
+        }
+        for (int x = 8; x < n - 9; x++) img.Set(x, 8 + (x - 8) / 6, c.Pal2(0.75f)); // saw blade
+        for (int y = 7; y < 12; y++) img.Set(n - 9, y, c.Pal(0.85f));            // saw handle
+    }
+
+    /// <summary>Cobblestone with a dark arched mouth and a grate.</summary>
+    private static void FurnaceFront(Ctx c, Canvas img)
+    {
+        Cobble(c, img);
+        int n = c.Size;
+        float cx = (n - 1) / 2f;
+        for (int y = 0; y < n; y++)
+        for (int x = 0; x < n; x++)
+        {
+            float dx = x - cx;
+            bool mouth = y >= 14 && y <= 26 && MathF.Abs(dx) <= 8 && !(y < 18 && dx * dx + (y - 18) * (y - 18) * 1.6f > 64);
+            bool rim = !mouth && y >= 12 && y <= 28 && MathF.Abs(dx) <= 10 && !(y < 18 && dx * dx + (y - 18) * (y - 18) * 1.6f > 100);
+            if (mouth) img.Set(x, y, c.Pal2(y > 23 ? 0.25f : 0.0f));
+            else if (rim) img.Set(x, y, c.Pal(0.05f + (y & 1) * 0.1f));
+            if (mouth && y == 23) img.Set(x, y, c.Pal(0.5f)); // grate bar
+            if (mouth && y > 23 && (x & 1) == 0) img.Set(x, y, c.Pal(0.35f));
+        }
+        // Lintel stone above the mouth.
+        for (int x = (int)cx - 7; x <= (int)cx + 8; x++)
+        {
+            img.Set(x, 8, c.Pal(0.95f));
+            img.Set(x, 9, c.Pal(0.7f));
+            img.Set(x, 10, c.Pal(0.02f));
+        }
+    }
+
+    /// <summary>A stick with a wrapped head and a flame (transparent background, cross-rendered).</summary>
+    private static void Torch(Ctx c, Canvas img)
+    {
+        img.Clear();
+        int n = c.Size;
+        int x0 = n / 2 - 1;
+        for (int y = 12; y < n; y++)
+        for (int x = x0; x < x0 + 3; x++)
+            img.Set(x, y, c.Pal(x == x0 ? 0.1f : x == x0 + 1 ? 0.45f : 0.3f));
+        for (int y = 10; y < 14; y++)
+        for (int x = x0 - 1; x < x0 + 4; x++)
+            img.Set(x, y, c.Pal(((x + y) & 1) == 0 ? 0.65f : 0.85f));
+        // Flame: palette2 from deep orange (0) to white-yellow (1).
+        for (int y = 2; y < 11; y++)
+        for (int x = x0 - 2; x < x0 + 5; x++)
+        {
+            float dx = (x - (x0 + 1)) / 3.2f, dy = (y - 8f) / 5.5f;
+            float d = dx * dx + dy * dy * (y < 8 ? 1.4f : 3f);
+            if (d > 1f) continue;
+            img.Set(x, y, c.Pal2(1f - d));
         }
     }
 }

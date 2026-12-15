@@ -1,5 +1,5 @@
 {
-  "_comment": "Crafting recipes. 'shaped' patterns use one character per item ('key'); spaces are empty cells. Patterns are matched anywhere in the grid and, with 'mirror', also flipped left-right. 'size' is the smallest grid that fits (2 = hand crafting in the inventory, 3 = workbench from Phase 4).",
+  "_comment": "Crafting recipes. 'shaped' patterns use one character per item ('key'); spaces are empty cells. Patterns are matched anywhere in the grid and, with 'mirror', also flipped left-right. 'size' is the smallest grid that fits (recipes up to 2x2 work in the inventory, larger ones need a workbench).",
   "recipes": [
     { "id": "oak_planks", "type": "shapeless", "ingredients": ["oak_log"], "result": { "item": "oak_planks", "count": 4 } },
     { "id": "birch_planks", "type": "shapeless", "ingredients": ["birch_log"], "result": { "item": "birch_planks", "count": 4 } },
@@ -7,6 +7,23 @@
     { "id": "sticks", "type": "shaped", "pattern": ["#", "#"], "key": { "#": "#planks" }, "result": { "item": "stick", "count": 4 } },
     { "id": "flint_pickaxe", "type": "shaped", "mirror": true, "pattern": ["ff", "/s"], "key": { "f": "flint", "/": "stick", "s": "plant_fiber" }, "result": { "item": "flint_pickaxe" } },
     { "id": "flint_axe", "type": "shaped", "mirror": true, "pattern": ["ff", "/ "], "key": { "f": "flint", "/": "stick" }, "result": { "item": "flint_axe" } },
-    { "id": "flint_shovel", "type": "shaped", "pattern": ["f", "/"], "key": { "f": "flint", "/": "stick" }, "result": { "item": "flint_shovel" } }
+    { "id": "flint_shovel", "type": "shaped", "pattern": ["f", "/"], "key": { "f": "flint", "/": "stick" }, "result": { "item": "flint_shovel" } },
+    { "id": "workbench", "type": "shaped", "pattern": ["##", "##"], "key": { "#": "#planks" }, "result": { "item": "workbench" } },
+    { "id": "torch", "type": "shaped", "pattern": ["c", "/"], "key": { "c": "#coals", "/": "stick" }, "result": { "item": "torch", "count": 4 } },
+    { "id": "furnace", "type": "shaped", "pattern": ["ccc", "c c", "ccc"], "key": { "c": "cobblestone" }, "result": { "item": "furnace" } },
+    { "id": "stone_pickaxe", "type": "shaped", "pattern": ["ccc", " / ", " / "], "key": { "c": "cobblestone", "/": "stick" }, "result": { "item": "stone_pickaxe" } },
+    { "id": "stone_axe", "type": "shaped", "mirror": true, "pattern": ["cc", "c/", " /"], "key": { "c": "cobblestone", "/": "stick" }, "result": { "item": "stone_axe" } },
+    { "id": "stone_shovel", "type": "shaped", "pattern": ["c", "/", "/"], "key": { "c": "cobblestone", "/": "stick" }, "result": { "item": "stone_shovel" } },
+    { "id": "copper_pickaxe", "type": "shaped", "pattern": ["iii", " / ", " / "], "key": { "i": "copper_ingot", "/": "stick" }, "result": { "item": "copper_pickaxe" } },
+    { "id": "copper_axe", "type": "shaped", "mirror": true, "pattern": ["ii", "i/", " /"], "key": { "i": "copper_ingot", "/": "stick" }, "result": { "item": "copper_axe" } },
+    { "id": "copper_shovel", "type": "shaped", "pattern": ["i", "/", "/"], "key": { "i": "copper_ingot", "/": "stick" }, "result": { "item": "copper_shovel" } },
+    { "id": "fiber_hood", "type": "shaped", "pattern": ["mmm", "m m"], "key": { "m": "plant_fiber" }, "result": { "item": "fiber_hood" } },
+    { "id": "fiber_tunic", "type": "shaped", "pattern": ["m m", "mmm", "mmm"], "key": { "m": "plant_fiber" }, "result": { "item": "fiber_tunic" } },
+    { "id": "fiber_leggings", "type": "shaped", "pattern": ["mmm", "m m", "m m"], "key": { "m": "plant_fiber" }, "result": { "item": "fiber_leggings" } },
+    { "id": "fiber_sandals", "type": "shaped", "pattern": ["m m", "m m"], "key": { "m": "plant_fiber" }, "result": { "item": "fiber_sandals" } },
+    { "id": "copper_helmet", "type": "shaped", "pattern": ["mmm", "m m"], "key": { "m": "copper_ingot" }, "result": { "item": "copper_helmet" } },
+    { "id": "copper_chestplate", "type": "shaped", "pattern": ["m m", "mmm", "mmm"], "key": { "m": "copper_ingot" }, "result": { "item": "copper_chestplate" } },
+    { "id": "copper_leggings", "type": "shaped", "pattern": ["mmm", "m m", "m m"], "key": { "m": "copper_ingot" }, "result": { "item": "copper_leggings" } },
+    { "id": "copper_boots", "type": "shaped", "pattern": ["m m", "m m"], "key": { "m": "copper_ingot" }, "result": { "item": "copper_boots" } }
   ]
 }

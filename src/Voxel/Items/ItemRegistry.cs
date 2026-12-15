@@ -79,7 +79,19 @@ public sealed class ItemRegistry
                 Durability = Int(el, "durability", 0),
                 MiningSpeed = Float(el, "speed", 1f),
             };
-            def.MaxStack = Int(el, "maxStack", def.IsTool || def.HasDurability ? 1 : 64);
+            if (el.TryGetProperty("armor", out var armor))
+            {
+                def.ArmorSlot = Str(armor, "slot", "") switch
+                {
+                    "head" => EquipSlot.Head,
+                    "body" => EquipSlot.Body,
+                    "legs" => EquipSlot.Legs,
+                    "feet" => EquipSlot.Feet,
+                    var other => throw new InvalidOperationException($"Item '{name}': unknown armour slot '{other}'"),
+                };
+                def.Defense = Float(armor, "defense", 0f);
+            }
+            def.MaxStack = Int(el, "maxStack", def.IsTool || def.HasDurability || def.IsArmor ? 1 : 64);
             if (def.MaxStack < 1) throw new InvalidOperationException($"Item '{name}': maxStack must be at least 1");
             if (def.HasDurability && def.MaxStack != 1) throw new InvalidOperationException($"Item '{name}': items with durability cannot stack");
             if (el.TryGetProperty("tags", out var tags))

@@ -264,8 +264,8 @@ public class HarvestTests
         var pick = HarvestRules.Evaluate(B("stone"), I("flint_pickaxe"));
         Assert.True(pick.Drops);
         Assert.Equal(1.5f * 1.5f / 2.5f, pick.Seconds, 3);
-        // Copper ore needs tier 2.
-        Assert.False(HarvestRules.Evaluate(B("copper_ore"), I("flint_pickaxe")).Drops);
+        // Copper ore needs a pickaxe (tier 1).
+        Assert.False(HarvestRules.Evaluate(B("copper_ore"), null).Drops); // tier 1 since Phase 4 (smelting needs it)
         Assert.True(HarvestRules.Evaluate(B("copper_ore"), I("copper_pickaxe")).Drops);
     }
 

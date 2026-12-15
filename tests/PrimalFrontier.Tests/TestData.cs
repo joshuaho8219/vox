@@ -19,5 +19,8 @@ internal static class TestData
 
     public static RecipeRegistry Recipes => _recipes ??= new RecipeRegistry(Items, File.ReadAllText(Path.Combine(Dir, "recipes.json")));
 
+    private static SmeltingRegistry _smelting;
+    public static SmeltingRegistry Smelting => _smelting ??= new SmeltingRegistry(Items, File.ReadAllText(Path.Combine(Dir, "smelting.json")));
+
     public static string TexturesJson => File.ReadAllText(Path.Combine(Dir, "textures.json"));
 }

@@ -92,6 +92,16 @@ public sealed class BlockDefinition
 
     public bool IsVariant => ItemBlock != Id;
 
+    /// <summary>Crafting station the block opens when used ("workbench", "furnace"); empty for none.</summary>
+    public string Station { get; internal set; } = "";
+    public bool IsStation => Station.Length > 0;
+
+    /// <summary>For "facing" placement blocks: the variants whose front faces north, east, south, west (index 0..3).</summary>
+    public ushort[] FacingVariants { get; internal set; }
+
+    /// <summary>Direction this block's front faces (0 = north/-Z, 1 = east/+X, 2 = south/+Z, 3 = west/-X).</summary>
+    public int Facing { get; internal set; }
+
     /// <summary>Texture-array layer per face, indexed by <see cref="BlockFace"/>.</summary>
     public int[] FaceLayers { get; private set; } = new int[6];
 
@@ -104,6 +114,7 @@ public sealed class BlockDefinition
         c.Name = name;
         c.FaceLayers = new int[6];
         c.FaceTextures = (string[])FaceTextures.Clone();
+        c.FacingVariants = null;
         return c;
     }
 

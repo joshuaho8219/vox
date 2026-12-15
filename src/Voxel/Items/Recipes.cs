@@ -18,6 +18,26 @@ public readonly struct Ingredient
 
     public bool IsEmpty => Item == 0 && Tag == null;
 
+    /// <summary>Parses "item_name" or "#tag".</summary>
+    public static Ingredient Parse(string text, ItemRegistry items, string context)
+    {
+        if (text.StartsWith('#')) return new Ingredient(0, text[1..]);
+        if (!items.TryGet(text, out var item)) throw new InvalidOperationException($"{context}: unknown item '{text}'");
+        return new Ingredient(item.Id, null);
+    }
+
+    /// <summary>Items matching this ingredient (for recipe book display).</summary>
+    public IEnumerable<ushort> Candidates(ItemRegistry items)
+    {
+        if (Tag == null)
+        {
+            if (Item != 0) yield return Item;
+            yield break;
+        }
+        foreach (var def in items.Items)
+            if (def.Id != 0 && def.HasTag(Tag)) yield return def.Id;
+    }
+
     public bool Matches(in ItemStack stack, ItemRegistry items)
     {
         if (IsEmpty) return stack.IsEmpty;
@@ -57,12 +77,7 @@ public sealed class RecipeRegistry
             _recipes.Add(Parse(el));
     }
 
-    private Ingredient ParseIngredient(string text, string recipeId)
-    {
-        if (text.StartsWith('#')) return new Ingredient(0, text[1..]);
-        if (!_items.TryGet(text, out var item)) throw new InvalidOperationException($"Recipe '{recipeId}': unknown item '{text}'");
-        return new Ingredient(item.Id, null);
-    }
+    private Ingredient ParseIngredient(string text, string recipeId) => Ingredient.Parse(text, _items, $"Recipe '{recipeId}'");
 
     private Recipe Parse(JsonElement el)
     {

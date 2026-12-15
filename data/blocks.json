@@ -119,7 +119,7 @@
     },
     {
       "name": "copper_ore", "displayName": "Copper Ore", "render": "cube", "textures": { "all": "copper_ore" },
-      "hardness": 3.0, "harvestTool": "pickaxe", "harvestTier": 2, "material": "stone"
+      "hardness": 3.0, "harvestTool": "pickaxe", "harvestTier": 1, "material": "stone"
     },
     {
       "name": "birch_planks", "tags": ["planks"], "displayName": "Pale Birch Planks", "render": "cube", "textures": { "all": "birch_planks" },
@@ -128,6 +128,20 @@
     {
       "name": "pine_planks", "tags": ["planks"], "displayName": "Pine Planks", "render": "cube", "textures": { "all": "pine_planks" },
       "hardness": 2.0, "harvestTool": "axe", "material": "wood", "flammability": 5
+    },
+    {
+      "name": "workbench", "displayName": "Workbench", "render": "cube", "station": "workbench",
+      "textures": { "top": "workbench_top", "bottom": "oak_planks", "side": "workbench_side" },
+      "hardness": 2.5, "harvestTool": "axe", "material": "wood", "flammability": 5
+    },
+    {
+      "name": "furnace", "displayName": "Stone Furnace", "render": "cube", "station": "furnace", "placement": "facing",
+      "textures": { "front": "furnace_front", "side": "cobblestone", "top": "furnace_top", "bottom": "furnace_top" },
+      "hardness": 3.5, "harvestTool": "pickaxe", "harvestTier": 1, "material": "stone"
+    },
+    {
+      "name": "torch", "displayName": "Torch", "render": "cross", "solid": false, "opaque": false, "occludes": false,
+      "textures": { "all": "torch" }, "hardness": 0, "lightEmission": 14, "material": "wood", "flammability": 10
     }
   ]
 }

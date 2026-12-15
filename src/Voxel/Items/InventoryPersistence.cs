@@ -17,9 +17,9 @@ public static class InventoryPersistence
     public static List<SavedStack> Save(PlayerInventory inv)
     {
         var list = new List<SavedStack>();
-        for (int i = 0; i < PlayerInventory.Size; i++)
+        for (int i = 0; i < PlayerInventory.SavedSlotCount; i++)
         {
-            var s = inv[i];
+            var s = inv.GetSaved(i);
             if (s.IsEmpty) continue;
             list.Add(new SavedStack { Slot = i, Item = inv.Items[s.Item].Name, Count = s.Count, Damage = s.Damage });
         }
@@ -32,16 +32,49 @@ public static class InventoryPersistence
         int loaded = 0;
         foreach (var s in saved)
         {
-            if (s == null || s.Slot < 0 || s.Slot >= PlayerInventory.Size || s.Count <= 0) continue;
+            if (s == null || s.Slot < 0 || s.Slot >= PlayerInventory.SavedSlotCount || s.Count <= 0) continue;
             if (!inv.Items.TryGet(s.Item, out var def))
             {
                 missing?.Add(s.Item);
                 continue;
             }
             int damage = def.HasDurability ? System.Math.Clamp(s.Damage, 0, def.Durability - 1) : 0;
-            inv.SetSlot(s.Slot, new ItemStack(def.Id, s.Count, damage));
+            var stack = new ItemStack(def.Id, System.Math.Min(s.Count, def.MaxStack), damage);
+            if (s.Slot >= PlayerInventory.Size && !inv.CanWear(s.Slot - PlayerInventory.Size, stack)) continue;
+            inv.SetSaved(s.Slot, stack);
             loaded++;
         }
         return loaded;
+    }
+}
+
+/// <summary>Saved stacks for containers (furnace slots) and their helpers.</summary>
+public static class StackPersistence
+{
+    public static List<SavedStack> Save(ItemStack[] slots, ItemRegistry items)
+    {
+        var list = new List<SavedStack>();
+        for (int i = 0; i < slots.Length; i++)
+        {
+            if (slots[i].IsEmpty) continue;
+            list.Add(new SavedStack { Slot = i, Item = items[slots[i].Item].Name, Count = slots[i].Count, Damage = slots[i].Damage });
+        }
+        return list;
+    }
+
+    public static void Load(ItemStack[] slots, IEnumerable<SavedStack> saved, ItemRegistry items, List<string> missing = null)
+    {
+        if (saved == null) return;
+        foreach (var s in saved)
+        {
+            if (s == null || s.Slot < 0 || s.Slot >= slots.Length || s.Count <= 0) continue;
+            if (!items.TryGet(s.Item, out var def))
+            {
+                missing?.Add(s.Item);
+                continue;
+            }
+            int damage = def.HasDurability ? System.Math.Clamp(s.Damage, 0, def.Durability - 1) : 0;
+            slots[s.Slot] = new ItemStack(def.Id, System.Math.Min(s.Count, def.MaxStack), damage);
+        }
     }
 }

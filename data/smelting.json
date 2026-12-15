@@ -1,0 +1,17 @@
+{
+  "_comment": "Furnace recipes and fuels. 'input' and fuel 'item' accept an item name or '#tag'. 'seconds' is the cook time per item; fuel 'seconds' is how long one item burns.",
+  "recipes": [
+    { "id": "copper_ingot", "input": "copper_ore", "result": { "item": "copper_ingot" }, "seconds": 10 },
+    { "id": "stone", "input": "cobblestone", "result": { "item": "stone" }, "seconds": 10 },
+    { "id": "charcoal", "input": "#logs", "result": { "item": "charcoal" }, "seconds": 10 }
+  ],
+  "fuels": [
+    { "item": "coal", "seconds": 80 },
+    { "item": "charcoal", "seconds": 80 },
+    { "item": "#logs", "seconds": 15 },
+    { "item": "#planks", "seconds": 15 },
+    { "item": "workbench", "seconds": 15 },
+    { "item": "stick", "seconds": 5 },
+    { "item": "plant_fiber", "seconds": 2 }
+  ]
+}
