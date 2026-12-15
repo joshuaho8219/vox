@@ -53,11 +53,25 @@ coyote time 0.12 s; jump buffer 0.15 s; player box 0.6 × 1.8 m (1.5 m crouched)
 
 ## Items and tools (Phase 3 values)
 - Tiers: 0 hand, 1 flint, 2 copper (later: bronze, iron, …). Stone, cobblestone and coal need a tier 1
-  pickaxe to drop; copper ore needs tier 2.
+  pickaxe to drop; copper ore needed tier 2 until Phase 4 lowered it to tier 1.
 - Break time = hardness × 1.5 s ÷ tool speed when the tool type matches; × 10/3 when the block's
   tier requirement is not met (and nothing drops). Flint tools: speed 2.5, 64 uses. Copper: 4.0, 192 uses.
 - First-pickaxe loop: punch trees → planks → sticks; dig gravel for flint; cut tall grass for fiber.
 - Dropped items: 0.4 s pickup delay (1.5 s when thrown), 2.2 m magnet, despawn after 5 minutes.
+
+## Crafting stations and equipment (Phase 4 values)
+- Tiers: 0 hand, 1 flint/stone, 2 copper. Copper ore needs tier 1 (it was tier 2 in Phase 3).
+- Stone tools: speed 3.0, 128 uses. Copper tools: speed 4.0, 192 uses.
+- Smelting takes 10 s per item. Fuel burns for: coal and charcoal 80 s (8 items), logs, planks and
+  workbench 15 s, stick 5 s, plant fiber 2 s.
+  - Fuel is consumed only when the input can be smelted into the output slot.
+  - Progress falls at twice its rate while the furnace is unlit.
+  - Steps are 0.25 s, so the result does not depend on frame rate.
+- Armour defense (head/body/legs/feet): woven fiber 1/2/1.5/1 (5.5 total, 40 uses each), copper
+  2/5/4/2 (13 total, 160 uses each). Phase 5 turns defense into damage reduction.
+- Progression: punch trees → flint tools → cobblestone → workbench → stone tools + furnace →
+  copper ore + coal (or charcoal from logs) → ingots → copper tools and armour.
+- Torches: light level 14, radius ≈ 8 m.
 
 ## Time
 Day = 40 real minutes by default (configurable in later world settings); 8-phase moon cycle.

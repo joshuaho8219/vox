@@ -1,11 +1,15 @@
 # Known Issues and Limitations
 
 ## Scope limits (planned work, not bugs)
-- Only 2×2 hand crafting exists; workbench, furnace, smelting and the copper tool recipes are Phase 4.
-  Copper ore therefore cannot be collected in Survival yet (it needs a tier 2 pickaxe).
+- Torches stand only on the floor (no wall torches yet). Their light comes from at most 16 pooled
+  point lights near the player, not from light propagation (Phase 7). Distant torches show no light,
+  and caves are still lit like the surface.
+- Furnaces only tick in loaded game time. A furnace keeps working while the world is open, even far
+  away, but does not catch up on time spent with the world closed.
+- Armour has no visuals on the player avatar, and defense has no effect until damage exists (Phase 5).
+- There is no off-hand slot yet (moved to Phase 9 with combat).
 - Flint only comes from gravel (10%) and plant fiber from tall grass (50%); gravel is mostly found on
   ocean floors, steep slopes and lake shores, so the first pickaxe can take some searching.
-- No recipe book yet: the inventory screen shows a short hint; recipes are listed in CONTROLS.md.
 - Dropped items in unloaded areas are frozen and saved in world.json (not in region files); at most
   400 exist at once (the oldest despawn first).
 - Water is a simple bounded infill rule, not a fluid simulation: it fills dug cells at or below sea

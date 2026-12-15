@@ -4,7 +4,7 @@ An original open-world voxel survival sandbox: block-by-block building freedom c
 prehistoric-creature taming, survival systems and technological progression. Built with
 **Godot 4.3 (.NET) and C#**.
 
-> Current state: **Phase 3 — inventory, items, tools, resource drops** (see [ROADMAP.md](ROADMAP.md)).
+> Current state: **Phase 4 — crafting stations, smelting, equipment, torches** (see [ROADMAP.md](ROADMAP.md)).
 
 ![Phase 1 overview](docs/screenshots/phase1_overview.png)
 
@@ -12,6 +12,8 @@ prehistoric-creature taming, survival systems and technological progression. Bui
 | --- | --- |
 | ![Breaking](docs/screenshots/phase2_breaking.png) | ![Creative hotbar](docs/screenshots/phase2_creative_hotbar.png) |
 | ![Hand crafting](docs/screenshots/phase3_crafting.png) | ![Creative inventory](docs/screenshots/phase3_creative_inventory.png) |
+| ![Workbench and recipe book](docs/screenshots/phase4_workbench.png) | ![Furnace](docs/screenshots/phase4_furnace_screen.png) |
+| ![Lit furnace](docs/screenshots/phase4_furnace_lit.png) | ![Torches at night](docs/screenshots/phase4_torch_night.png) |
 
 ## What you can do in this build
 
@@ -22,6 +24,9 @@ prehistoric-creature taming, survival systems and technological progression. Bui
   their support is removed, and holes dug next to the sea flood.
 - Collect drops as items in the world, manage a 40-slot inventory (E), hand-craft planks, sticks and
   flint tools, and use tools: the right tool is faster, stone needs a pickaxe, and tools wear out.
+- Build a workbench (3×3 recipes) and a stone furnace. Smelt copper ore into ingots using coal or
+  charcoal, then craft stone and copper tools, woven fiber or copper armour and torches. The recipe
+  book fills the grid for you; furnaces keep burning while closed and are saved with the world.
 - Creative mode: item catalogue, unlimited blocks, instant breaking, pick block (middle click) and flight
   (double-tap Space).
 - Explore an effectively infinite, deterministic procedural landscape: hills, valleys, mountains,
@@ -96,7 +101,7 @@ to `autotest_output/`:
 - `-- --autotest [--seed=TEXT] [--duration=S] [--render-distance=N] [--preset=low|medium|high|ultra] [--out=DIR]`
   creates a seeded world, runs a scripted scenario on a floating test platform (hand vs pickaxe break
   timing and drops, item pickup, crafting through the inventory screen, tool wear, placement rules,
-  log orientation, Q drop, falling sand, creative pick/instant break/flight, region-file round-trip), then sprints the player across the terrain, checks the player never falls through
+  log orientation, Q drop, falling sand, recipe book, workbench, armour, furnace placement/smelting/saving, torches and light, creative pick/instant break/flight, region-file round-trip), then sprints the player across the terrain, checks the player never falls through
   terrain, re-generates the spawn column to verify determinism, records frame times and streaming
   statistics, and exits 0/1.
 - `-- --menutest [--out=DIR]` presses the real menu buttons: title → settings → world list → create a
@@ -112,7 +117,7 @@ dotnet run -c Release --project tools/Benchmark
 ## Project layout
 
 ```
-data/            Data-driven content: blocks.json, textures.json
+data/            Data-driven content: blocks, textures, items, recipes, smelting (JSON)
 shaders/         Terrain, foliage, water, sky and menu shaders
 scenes/Main.tscn Entry scene (GameRoot)
 src/Voxel/       Engine-independent core (no Godot types): noise, generation, chunk storage,
@@ -131,7 +136,8 @@ See [ARCHITECTURE.md](ARCHITECTURE.md), [GAME_DESIGN.md](GAME_DESIGN.md), [CONTR
 ## Modding hooks (early)
 
 - Blocks are defined in `data/blocks.json`; textures in `data/textures.json` (procedural recipes).
-- Items are defined in `data/items.json`, recipes in `data/recipes.json`; item icons can be replaced
+- Items are defined in `data/items.json`, recipes in `data/recipes.json`, smelting recipes and fuels in
+  `data/smelting.json`; item icons can be replaced
   with 32×32 PNGs in `user://mods/items/<item>.png`.
 - Any block texture can be replaced by dropping a 32×32 PNG named after the texture into
   `user://mods/textures/` (e.g. `%APPDATA%/Godot/app_userdata/Primal Frontier/mods/textures/stone.png`).

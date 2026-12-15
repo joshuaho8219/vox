@@ -22,6 +22,7 @@ Default bindings (registered in `src/Game/Core/InputSetup.cs`).
 | Space, Space (Creative) | Double-tap to start/stop flying; while flying Space rises, Shift descends, sprint toggle (Ctrl) flies faster; touching the ground ends flight | Phase 2 |
 | E | Open / close the inventory (Escape also closes) | Phase 3 |
 | Q | Drop one of the selected item (Ctrl+Q: the whole stack) | Phase 3 |
+| Right Click on a workbench or furnace | Open its screen (crouch + right click places a block against it instead) | Phase 4 |
 | F | Interact | Phase 3 (bound) |
 
 Clicking inside the window recaptures the mouse if it was released (e.g. after Alt+Tab).
@@ -39,6 +40,11 @@ Mouse sensitivity, Y-inversion, field of view and view bobbing are in **Settings
 | 1–0 over a slot | Swap that slot with the hotbar slot |
 | Click outside the panel | Drop the carried stack (right click drops one) |
 | Mouse wheel (Creative) | Scroll the item catalogue |
+| Shift + click armour | Wear it (or take it off from an armour slot) |
+| Shift + click (furnace open) | Ores and logs go to the input, fuel goes to the fuel slot |
+| Recipe book: click | Fill the crafting grid with that recipe from your inventory |
+| Recipe book: shift + click | Fill as many layers as you can afford |
+| Recipe book: wheel | Scroll the list; "Craftable only" hides what you cannot make |
 
 ## Hand-crafting recipes (2×2 grid)
 
@@ -49,3 +55,17 @@ Mouse sensitivity, Y-inversion, field of view and view bobbing are in **Settings
 | Flint Pickaxe | flint, flint on top; stick + plant fiber below (either order) |
 | Flint Hatchet | flint, flint on top; stick below one of them, the other cell empty |
 | Flint Spade | flint above a stick |
+
+## Workbench recipes (3×3 grid)
+
+The recipe book shows each pattern; this table is a summary.
+
+| Result | Ingredients |
+| --- | --- |
+| Workbench | 4 planks in a 2×2 square (hand grid too) |
+| 4 Torches | coal or charcoal above a stick (hand grid too) |
+| Stone Furnace | 8 cobblestone around an empty centre |
+| Stone / Copper Pickaxe | 3 cobblestone / copper ingots across the top, 2 sticks below the middle |
+| Stone / Copper Axe | 3 cobblestone / ingots in an L, 2 sticks (mirrorable) |
+| Stone / Copper Shovel | 1 cobblestone / ingot above 2 sticks |
+| Helmet / Chest / Leggings / Boots | 5 / 8 / 7 / 4 plant fiber (woven) or copper ingots |

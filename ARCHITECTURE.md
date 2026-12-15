@@ -27,8 +27,9 @@
 │ Textures/   TextureGenerator  ← data/textures.json                                     │
 │ Storage/    ColumnSerializer (name palette + RLE + Deflate), RegionStore (32×32 files) │
 │ Items/      ItemRegistry ← data/items.json, ItemStack + SlotOps, RecipeRegistry +      │
-│             CraftingGrid ← data/recipes.json, HarvestRules, InventoryPersistence       │
-│ Gameplay/   PlayerInventory (40 slots), ItemEntityPhysics, BlockUpdateQueue            │
+│             CraftingGrid ← data/recipes.json, HarvestRules, InventoryPersistence,      │
+│             SmeltingRegistry + FurnaceState ← data/smelting.json, RecipeBook           │
+│ Gameplay/   PlayerInventory (40 slots + 4 armour), ItemEntityPhysics, BlockUpdateQueue │
 │ Textures/   ItemIconGenerator (procedural item icons)                                 │
 └────────────────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -41,7 +42,9 @@ from rendering (meshes, materials) and from presentation (UI).
 
 - Block = `ushort` id. Ids are assigned from `blocks.json` order at load; air is always 0. Blocks with
   `"placement": "axis"` get generated `name[x]` / `name[z]` variants (rotated textures) that drop and
-  are picked as the base item (`ItemBlock`). Saves store block names, never ids.
+  are picked as the base item (`ItemBlock`). Blocks with `"placement": "facing"` get `name[e]`,
+  `name[s]` and `name[w]` (horizontal faces rotated; the `front` texture is the north face of the
+  base block). `BlockRegistry.OrientFacing(block, 0..3)` picks a variant. Saves store block names, never ids.
 - `ChunkData`: 32³ blocks, index `x | z<<5 | y<<10`. Uniform chunks (all air / all stone) keep only a
   single id. `Version` increments on edits.
 - `ChunkColumn`: 16 chunks (512 blocks) + heightmap + biome map. Columns are the unit of generation,
@@ -78,10 +81,35 @@ worker queue that runs before queued streaming jobs.
 - Dropped items use `ItemEntityPhysics` (core) for motion; the manager adds visuals, magnet pickup,
   merging and despawn, and freezes entities whose column is not loaded.
 
+## Stations, smelting and equipment
+
+```
+BlockInteraction (right click, not crouching) ─► StationUsed(block, pos) ─► WorldSession.OpenStation
+   "workbench" ─► InventoryScreen(Mode.Workbench): 3×3 CraftingGrid + RecipeBook panel
+   "furnace"   ─► FurnaceManager.GetOrCreate(pos) ─► InventoryScreen(Mode.Furnace, FurnaceState)
+FurnaceManager._Process ─► FurnaceState.Tick(dt) for every furnace (0.25 s fixed steps)
+                        └─► pooled fire quads + OmniLights on the nearest 12 burning furnaces
+LightEmitters ─► scans chunks around the player for lightEmission blocks ─► ≤ 16 pooled OmniLights
+```
+
+- `FurnaceState` (core): three slots (input, fuel, output), burn time and progress. Fuel is consumed
+  only when the input can be smelted into the output. It is unit tested without the engine.
+- `RecipeBook` (core) lists the recipes that fit a grid size, checks ingredients and fills a grid
+  from the inventory. It returns any old grid contents first and never uses damaged items.
+- `PlayerInventory` armour slots accept only items whose `armor.slot` matches. `TotalDefense` sums them.
+- Breaking a furnace removes its state and spills the contents through `ItemEntityManager`.
+
 ## Persistence
 
-`user://worlds/<folder>/world.json` (metadata, player, 40-slot inventory and dropped items by item
-name) plus `regions/r.RX.RZ.pfr`.
+`user://worlds/<folder>/world.json` holds:
+- metadata;
+- the player;
+- 44 inventory slots, saved by item name (indices 40–43 are armour);
+- dropped items;
+- since format 4, `Furnaces` (position, slots, burn time and progress, for furnaces that are
+  non-empty or burning).
+
+Region files are stored alongside it in `regions/r.RX.RZ.pfr`.
 A region holds up to 32×32 columns; only columns the player edited are stored — everything else is
 regenerated from the seed. A column blob is `PFC1` + block-name palette + height/biome maps +
 per-chunk uniform id or run-length runs, Deflate-compressed. Region files are rewritten atomically

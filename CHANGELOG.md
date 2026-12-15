@@ -1,5 +1,48 @@
 # Changelog
 
+## [0.4.0] — Phase 4: crafting stations, smelting, equipment, torches
+
+### Added
+- **Workbench** (4 planks): right click opens a 3×3 crafting grid. Crouch + right click still places
+  blocks against it.
+- **Recipe book** on the inventory, workbench and furnace screens. It lists every recipe that fits
+  the current grid, with a "Craftable only" filter and a mouse-wheel scroll. Click a recipe to fill the
+  grid from your inventory; shift-click fills as many layers as you can afford. Damaged tools are
+  never used as ingredients.
+- **Stone furnace** (8 cobblestone): it faces the player when placed and keeps burning while closed.
+  It has input, fuel and output slots, a flame gauge, a progress arrow, a status line and a lit front
+  with flickering light.
+  - Recipes and fuels are data in `data/smelting.json`:
+    - copper ore → copper ingot, cobblestone → stone and any log → charcoal, 10 s each;
+    - fuels: coal and charcoal 80 s, logs, planks and workbench 15 s, stick 5 s, plant fiber 2 s.
+  - Fuel only lights when something can be smelted, and progress cools down when the fire goes out.
+  - Breaking a furnace drops its contents.
+  - Shift-click sends ores and logs to the input and fuel to the fuel slot.
+- **Stone tools** (tier 1, 128 uses, speed 3.0) and **copper tools** (tier 2, 192 uses, speed 4.0),
+  both crafted at the workbench. Charcoal can stand in for coal (`#coals` tag).
+- **Equipment**: four armour slots (head, body, legs, feet) beside the inventory. Shift-click armour
+  to wear it (or shift-click an armour slot to take it off); the panel shows total defense.
+  - Woven fiber armour (40 uses, defense 1/2/1.5/1) and copper armour (160 uses, defense 2/5/4/2).
+  - Defense is stored now and starts reducing damage in Phase 5.
+- **Torches** (coal or charcoal + stick → 4): cross-shaped, non-solid and instantly breakable, with a
+  flickering light of radius ~8 m. Up to 16 pooled lights are given to the nearest emitters.
+- Blocks with `"placement": "facing"` get four rotated variants with a `front` texture; blocks with
+  `"station"` open a station screen.
+- New procedural textures and icons: workbench, furnace front/top, torch, ingot, helmet, chestplate,
+  leggings, boots.
+- Tests:
+  - 19 new unit tests: 3×3 matching, mirrored stone axe, smelting timing and fuel use, fuel tags,
+    armour rules and persistence, and recipe-book filling.
+  - 17 new autotest checks drive the whole loop in the engine: book → workbench → place → furnace
+    faces the player → load → smelt → save → collect ingot → torches → light → break and spill.
+  - The menu test checks that furnace contents and worn armour survive a save and reopen.
+
+### Changed
+- Copper ore needs a tier 1 pickaxe (it was tier 2), so it can be mined with flint or stone before
+  copper tools exist.
+- World format 4 stores furnaces and armour (inventory slots 40–43). Older worlds load unchanged.
+- The F3 overlay shows defense, furnaces (burning, items smelted) and light emitters.
+
 ## [0.3.1] — Feedback fixes
 
 ### Changed
