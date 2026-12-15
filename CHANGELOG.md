@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.3.1] — Feedback fixes
+
+### Changed
+- Block-breaking cracks now start as a small star in the middle of the face and spread outward,
+  reaching the edges only at the last stage (cracks radiate instead of being drawn one at a time).
+- Controls: **Left Ctrl toggles sprint** (tap on/off) and **holding Left Shift crouches**; while
+  flying, Shift descends and the sprint toggle flies faster. Ctrl+Q (drop stack) does not toggle sprint.
+
+### Fixed
+- Tree tops with bare logs: oak trunks and branch ends, birch tops and the tips of pines are now
+  always covered by leaves (previously ~13% of trees showed a log sticking out of the canopy).
+- Oak roots no longer float over a drop in the terrain.
+- Unit test `TreeTopsAreCoveredByLeaves` checks every tree around the spawn for four seeds; the
+  menu test checks the sprint toggle through the real input path.
+- Unmodified terrain in existing worlds regenerates with the fixed trees; edited (saved) areas keep
+  what was saved.
+
 ## [0.3.0] — Phase 3: inventory, items, tools, resource drops
 
 ### Added

@@ -6,8 +6,8 @@ Default bindings (registered in `src/Game/Core/InputSetup.cs`).
 | --- | --- | --- |
 | W A S D | Move | Phase 1 |
 | Space | Jump (hold to keep jumping; swim up in water) | Phase 1 |
-| Left Shift | Sprint (forward only) | Phase 1 |
-| Left Ctrl | Crouch — slower, lower, cannot walk off edges | Phase 1 |
+| Left Ctrl | Toggle sprint (tap to switch on/off; sprints while moving forward) | Phase 1, toggle since 0.3.1 |
+| Left Shift (hold) | Crouch — slower, lower, cannot walk off edges | Phase 1, Shift since 0.3.1 |
 | Mouse | Look around | Phase 1 |
 | V | Cycle camera: first person → third person (behind) → third person (front) | Phase 1 |
 | F3 | Debug overlay | Phase 1 |
@@ -19,7 +19,7 @@ Default bindings (registered in `src/Game/Core/InputSetup.cs`).
 | Middle Click | Pick block: Creative puts the targeted block in the hotbar; Survival selects it if you carry it | Phase 2 |
 | 1–0 | Select hotbar slot | Phase 2 |
 | Mouse Wheel | Cycle hotbar | Phase 2 |
-| Space, Space (Creative) | Double-tap to start/stop flying; while flying Space rises, Ctrl descends, Shift flies faster; touching the ground ends flight | Phase 2 |
+| Space, Space (Creative) | Double-tap to start/stop flying; while flying Space rises, Shift descends, sprint toggle (Ctrl) flies faster; touching the ground ends flight | Phase 2 |
 | E | Open / close the inventory (Escape also closes) | Phase 3 |
 | Q | Drop one of the selected item (Ctrl+Q: the whole stack) | Phase 3 |
 | F | Interact | Phase 3 (bound) |

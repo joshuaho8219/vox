@@ -377,15 +377,18 @@ public sealed class WorldGenerator
                 bx = x + dx * i;
                 bz = z + dz * i;
                 w.PlaceLog(bx, by + i / 2, bz, _oakLog);
+                w.PlaceLeaves(bx, by + i / 2 + 1, bz, _oakLeaves); // a later log replaces it if the branch rises
             }
             Blob(w, bx, by + len / 2 + 1, bz, rng.Range(1.6f, 2.3f), rng.Range(1.2f, 1.6f), _oakLeaves, ref rng);
+            Cap(w, bx, by + len / 2, bz, _oakLeaves);
         }
         w.PlaceLog(x, topY, z, _oakLog);
+        Cap(w, x, topY, z, _oakLeaves);
         // Exposed roots at the base.
         if (rng.NextFloat() < 0.5f)
         {
             int rx = rng.Next(-1, 2), rz = rx == 0 ? (rng.NextFloat() < 0.5f ? -1 : 1) : 0;
-            w.PlaceLog(x + rx, y, z + rz, _oakLog);
+            if (w.IsGround(x + rx, y - 1, z + rz)) w.PlaceLog(x + rx, y, z + rz, _oakLog); // never float over a drop
         }
     }
 
@@ -396,6 +399,7 @@ public sealed class WorldGenerator
         int top = y + trunk;
         float rad = rng.Range(1.7f, 2.4f);
         Blob(w, x, top - 2, z, rad, rad * 1.6f, _birchLeaves, ref rng);
+        Cap(w, x, top - 1, z, _birchLeaves);
         w.PlaceLeaves(x, top + 1, z, _birchLeaves);
     }
 
@@ -417,11 +421,22 @@ public sealed class WorldGenerator
             for (int dx = -ir; dx <= ir; dx++)
             {
                 float d = MathF.Sqrt(dx * dx + dz * dz);
-                if (d <= r && !(d > r - 0.7f && rng.NextFloat() < 0.35f))
+                bool ragged = d > r - 0.7f && rng.NextFloat() < 0.35f;
+                if (d <= r && (!ragged || d == 0)) // the centre always covers the trunk
                     w.PlaceLeaves(x + dx, ly, z + dz, _pineLeaves);
             }
         }
         w.PlaceLeaves(x, top + 2, z, _pineLeaves);
+    }
+
+    /// <summary>Guarantees leaves around and above the top log of a trunk or branch (canopies are ragged).</summary>
+    private static void Cap(ColumnWriter w, int x, int y, int z, ushort leaves)
+    {
+        w.PlaceLeaves(x, y + 1, z, leaves);
+        w.PlaceLeaves(x + 1, y, z, leaves);
+        w.PlaceLeaves(x - 1, y, z, leaves);
+        w.PlaceLeaves(x, y, z + 1, leaves);
+        w.PlaceLeaves(x, y, z - 1, leaves);
     }
 
     private static void Blob(ColumnWriter w, int cx, int cy, int cz, float rh, float rv, ushort leaves, ref DeterministicRandom rng)
@@ -481,6 +496,14 @@ public sealed class WorldGenerator
             ushort cur = chunk.RawBlocks[idx];
             if (cur == 0 || !_solid[cur] || _render[cur] == BlockRenderType.Leaves || _replaceable[cur])
                 chunk.SetRaw(idx, id);
+        }
+
+        /// <summary>Solid, non-leaf terrain at this position (false outside the column: that column decides).</summary>
+        public bool IsGround(int x, int y, int z)
+        {
+            if (!Locate(x, y, z, out var chunk, out int idx)) return false;
+            ushort cur = chunk.RawBlocks[idx];
+            return cur != 0 && _solid[cur] && _render[cur] != BlockRenderType.Leaves;
         }
 
         public void PlaceLeaves(int x, int y, int z, ushort id)

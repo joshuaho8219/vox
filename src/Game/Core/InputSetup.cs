@@ -38,8 +38,8 @@ public static class InputSetup
         Key(MoveLeft, global::Godot.Key.A);
         Key(MoveRight, global::Godot.Key.D);
         Key(Jump, global::Godot.Key.Space);
-        Key(Sprint, global::Godot.Key.Shift);
-        Key(Crouch, global::Godot.Key.Ctrl);
+        Key(Sprint, global::Godot.Key.Ctrl);   // toggle (see KeyboardMouseInput)
+        Key(Crouch, global::Godot.Key.Shift);  // hold
         Key(Inventory, global::Godot.Key.E);
         Key(Interact, global::Godot.Key.F);
         Key(DropItem, global::Godot.Key.Q);

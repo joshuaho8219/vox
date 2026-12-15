@@ -148,14 +148,19 @@ public partial class SelectionVisuals : Node3D
         return mesh;
     }
 
-    /// <summary>Crack stages: a fixed set of branching random-walk cracks revealed progressively.</summary>
+    /// <summary>
+    /// Crack stages: branching random-walk cracks radiating from the centre. Each stage reveals the
+    /// crack pixels within a growing radius, so damage spreads from the middle out to the edges.
+    /// </summary>
     private static Image[] BuildCrackImages(int size)
     {
         var rng = new DeterministicRandom(0xC0FFEE);
-        var pixels = new System.Collections.Generic.List<(int x, int y)>();
+        var pixels = new System.Collections.Generic.List<(int x, int y, float reach)>();
         var seen = new bool[size * size];
+        float centre = (size - 1) / 2f;
         void Walk(float x, float y, float angle, int length, int depth)
         {
+            float heading = angle;
             for (int i = 0; i < length; i++)
             {
                 int ix = (int)x, iy = (int)y;
@@ -163,25 +168,33 @@ public partial class SelectionVisuals : Node3D
                 if (!seen[iy * size + ix])
                 {
                     seen[iy * size + ix] = true;
-                    pixels.Add((ix, iy));
+                    // Distance from the centre (Chebyshev-weighted so the front reaches the edges
+                    // and corners together), with a little jitter so it is not a perfect ring.
+                    float dx = MathF.Abs(ix - centre), dy = MathF.Abs(iy - centre);
+                    float reach = (MathF.Max(dx, dy) * 0.7f + MathF.Sqrt(dx * dx + dy * dy) * 0.3f) / (size / 2f);
+                    pixels.Add((ix, iy, reach + rng.Range(-0.04f, 0.04f)));
                 }
-                angle += rng.Range(-0.6f, 0.6f);
+                // Wander, but keep the crack's heading so cracks radiate instead of curling up.
+                angle += MathF.IEEERemainder(heading - angle, MathF.Tau) * 0.2f + rng.Range(-0.5f, 0.5f);
                 x += MathF.Cos(angle);
                 y += MathF.Sin(angle);
-                if (depth < 2 && rng.NextFloat() < 0.08f) Walk(x, y, angle + rng.Range(-1.4f, 1.4f), length / 2, depth + 1);
+                if (depth < 2 && rng.NextFloat() < 0.09f) Walk(x, y, angle + rng.Range(-1.3f, 1.3f), length / 2, depth + 1);
             }
         }
-        for (int k = 0; k < 7; k++)
+        for (int k = 0; k < 8; k++)
         {
-            float a = k / 7f * MathF.Tau + rng.Range(-0.3f, 0.3f);
-            Walk(size / 2f + rng.Range(-3, 3), size / 2f + rng.Range(-3, 3), a, size / 2 + rng.Next(0, size / 3), 0);
+            float a = k / 8f * MathF.Tau + rng.Range(-0.3f, 0.3f);
+            Walk(centre + rng.Range(-1.5f, 1.5f), centre + rng.Range(-1.5f, 1.5f), a, size, 0);
         }
         var images = new Image[CrackStages];
         for (int s = 0; s < CrackStages; s++)
         {
             var img = Image.CreateEmpty(size, size, false, Image.Format.Rgba8);
-            int count = (int)(pixels.Count * (s + 1) / (float)CrackStages);
-            for (int i = 0; i < count; i++) img.SetPixel(pixels[i].x, pixels[i].y, new Color(0.05f, 0.04f, 0.03f, 0.8f));
+            // Stage 0 shows a small star at the centre; the last stage reaches every edge.
+            float radius = 0.12f + 0.98f * s / (CrackStages - 1);
+            float alpha = 0.6f + 0.25f * s / (CrackStages - 1);
+            foreach (var p in pixels)
+                if (p.reach <= radius) img.SetPixel(p.x, p.y, new Color(0.05f, 0.04f, 0.03f, alpha));
             images[s] = img;
         }
         return images;

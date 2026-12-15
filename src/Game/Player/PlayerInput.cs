@@ -37,12 +37,38 @@ public sealed class KeyboardMouseInput : IPlayerInput
 
     public bool JumpHeld => Enabled && Input.IsActionPressed(InputSetup.Jump);
     public bool JumpPressed => Enabled && Input.IsActionJustPressed(InputSetup.Jump);
-    public bool Sprint => Enabled && Input.IsActionPressed(InputSetup.Sprint);
+    /// <summary>Sprint is a toggle: tap Ctrl to switch it on or off.</summary>
+    public bool Sprint => Enabled && SprintToggled;
+    public bool SprintToggled { get; set; }
+    private bool _toggledThisPress, _sprintHeld;
     public bool Crouch => Enabled && Input.IsActionPressed(InputSetup.Crouch);
     private bool Captured => Input.MouseMode == Input.MouseModeEnum.Captured;
     public bool AttackHeld => Enabled && Captured && Input.IsActionPressed(InputSetup.Attack);
     public bool UseHeld => Enabled && Captured && Input.IsActionPressed(InputSetup.UseItem);
     public bool PickPressed => Enabled && Captured && Input.IsActionJustPressed(InputSetup.PickBlock);
+
+    /// <summary>Sees every input event (called from the session's _Input).</summary>
+    public void HandleEvent(InputEvent e)
+    {
+        if (e is InputEventKey { Echo: true }) return;
+        if (e.IsActionPressed(InputSetup.Sprint))
+        {
+            _sprintHeld = true;
+            _toggledThisPress = Enabled;
+            if (_toggledThisPress) SprintToggled = !SprintToggled;
+        }
+        else if (e.IsActionPressed(InputSetup.DropItem) && _toggledThisPress && _sprintHeld)
+        {
+            // Ctrl was the modifier of Ctrl+Q (drop stack), not a sprint tap: undo the toggle.
+            SprintToggled = !SprintToggled;
+            _toggledThisPress = false;
+        }
+        else if (e.IsActionReleased(InputSetup.Sprint))
+        {
+            _sprintHeld = false;
+            _toggledThisPress = false;
+        }
+    }
 
     public void HandleMouseMotion(InputEventMouseMotion motion)
     {

@@ -7,6 +7,7 @@ using PrimalFrontier.Voxel.Gameplay;
 using PrimalFrontier.Voxel.Items;
 using PrimalFrontier.Voxel.Physics;
 using PrimalFrontier.Voxel.Textures;
+using PrimalFrontier.Voxel.Generation;
 using PrimalFrontier.Voxel.World;
 using Xunit;
 using static PrimalFrontier.Voxel.VoxelConstants;
@@ -320,5 +321,48 @@ public class ItemEntityTests
         for (int i = 0; i < 60; i++) ItemEntityPhysics.Step(e, physics, world, TestData.Registry, 1f / 60f);
         Assert.True(e.Position.Y >= 41f - 0.01f);
         Assert.True(e.OnGround);
+    }
+}
+
+public class TreeShapeTests
+{
+    /// <summary>The top log of every trunk or branch has leaves directly above it (no bare stumps poking out).</summary>
+    [Theory]
+    [InlineData(4242L)]
+    [InlineData(-334135501385211662L)]
+    [InlineData(123456789L)]
+    [InlineData(99L)]
+    public void TreeTopsAreCoveredByLeaves(long seed)
+    {
+        var reg = TestData.Registry;
+        var gen = new WorldGenerator(seed, reg);
+        int trees = 0;
+        var bare = new List<string>();
+        var (sx, sz, _) = gen.FindSpawnColumn(); // spawn is always on land
+        for (int cz = (sz >> ChunkShift) - 4; cz <= (sz >> ChunkShift) + 4; cz++)
+        for (int cx = (sx >> ChunkShift) - 4; cx <= (sx >> ChunkShift) + 4; cx++)
+        {
+            var col = gen.GenerateColumn(cx, cz);
+            for (int z = 0; z < ChunkSize; z++)
+            for (int x = 0; x < ChunkSize; x++)
+            for (int y = WorldHeight - 2; y > 1; y--)
+            {
+                ushort id = col.GetLocal(x, y, z);
+                if (id == 0 || reg.RenderOf[id] == BlockRenderType.Leaves) continue;
+                if (!reg[id].Name.Contains("_log")) break; // reached the ground below any tree
+                ushort below = col.GetLocal(x, y - 1, z);
+                bool belowIsGround = below != 0 && reg.RenderOf[below] != BlockRenderType.Leaves
+                                     && !reg[below].Name.Contains("_log");
+                if (belowIsGround && !reg[col.GetLocal(x, y + 1, z)].Name.Contains("_log"))
+                    break; // an exposed root at the base of a trunk
+                trees++;
+                ushort above = col.GetLocal(x, y + 1, z);
+                if (reg.RenderOf[above] != BlockRenderType.Leaves)
+                    bare.Add($"{reg[id].Name} at {cx * ChunkSize + x},{y},{cz * ChunkSize + z} has {reg[above].Name} above");
+                break;
+            }
+        }
+        Assert.True(trees > 10, $"only {trees} tree tops found");
+        Assert.True(bare.Count == 0, $"{bare.Count}/{trees} bare tops: " + string.Join("; ", bare.Take(8)));
     }
 }

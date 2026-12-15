@@ -83,6 +83,26 @@ public partial class MenuTest : Node
             ushort planks = GameContent.Blocks.IdOf("oak_planks");
             session.Editor.SetBlock(marker.X, marker.Y, marker.Z, planks);
 
+            // Sprint is a toggle on Ctrl; Ctrl used as the Ctrl+Q modifier does not toggle it.
+            async Task Tap(string action, bool pressed)
+            {
+                Input.ParseInputEvent(new InputEventAction { Action = action, Pressed = pressed });
+                await Frames(2);
+            }
+            await Tap(InputSetup.Sprint, true);
+            await Tap(InputSetup.Sprint, false);
+            bool afterTap = session.SprintToggled;
+            await Tap(InputSetup.Sprint, true);
+            await Tap(InputSetup.Sprint, false);
+            bool afterSecondTap = session.SprintToggled;
+            await Tap(InputSetup.Sprint, true);
+            await Tap(InputSetup.DropItem, true);
+            await Tap(InputSetup.DropItem, false);
+            await Tap(InputSetup.Sprint, false);
+            if (!afterTap || afterSecondTap || session.SprintToggled)
+                _failures.Add($"Sprint toggle wrong: tap {afterTap}, second tap {afterSecondTap}, after Ctrl+Q {session.SprintToggled}");
+            session.ItemEntities.Clear(); // the Ctrl+Q stack
+
             // Inventory screen through the real key binding; take a tool from the creative catalogue.
             Input.ParseInputEvent(new InputEventAction { Action = InputSetup.Inventory, Pressed = true });
             await Frames(2);

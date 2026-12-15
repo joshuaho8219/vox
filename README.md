@@ -26,7 +26,7 @@ prehistoric-creature taming, survival systems and technological progression. Bui
   (double-tap Space).
 - Explore an effectively infinite, deterministic procedural landscape: hills, valleys, mountains,
   snowy peaks, beaches, oceans and lakes; oak, birch and pine forests, grasslands and deserts.
-- Walk, sprint, crouch (with edge protection), jump (coyote time + jump buffering) and swim.
+- Walk, toggle-sprint (Ctrl), crouch (hold Shift, with edge protection), jump (coyote time + jump buffering) and swim.
 - Toggle first-person / third-person (back and front) views.
 - Watch a full day/night cycle (40 real minutes per day) with sunsets, stars, moon phases and clouds.
 - Tune graphics (Low→Ultra presets, render distance 2–32 chunks, shadows, SSAO, bloom, volumetric

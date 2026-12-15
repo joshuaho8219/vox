@@ -68,6 +68,8 @@ public partial class WorldSession : Node3D
     private ChunkRenderer _renderer;
     private BlockMaterials _materials;
     private KeyboardMouseInput _keyboard;
+    /// <summary>Whether sprint is toggled on (Ctrl).</summary>
+    public bool SprintToggled => _keyboard.SprintToggled;
     private CanvasLayer _ui;
     private LoadingScreen _loading;
     private DebugOverlay _debug;
@@ -303,6 +305,7 @@ public partial class WorldSession : Node3D
     public override void _Input(InputEvent e)
     {
         if (e is InputEventMouseMotion motion) _keyboard.HandleMouseMotion(motion);
+        else _keyboard.HandleEvent(e); // toggles only while enabled; always tracks releases
     }
 
     public override void _UnhandledInput(InputEvent e)
