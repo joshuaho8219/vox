@@ -6,6 +6,8 @@ prehistoric-creature taming, survival systems and technological progression. Bui
 
 > Current state: **Phase 1 — voxel engine, terrain, player movement** (see [ROADMAP.md](ROADMAP.md)).
 
+![Phase 1 overview](docs/screenshots/phase1_overview.png)
+
 ## What you can do in this build
 
 - Create seeded worlds from the title screen (numbers or any text as the seed) and reopen them later.
